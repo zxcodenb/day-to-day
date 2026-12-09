@@ -1,0 +1,18 @@
+{
+  "name": "Day to Day",
+  "slug": "day-to-day",
+  "identifier": "com.local.daytoday",
+  "version": "0.1.0",
+  "frontendDist": "frontend",
+  "bindings": ".mygo/bindings.ts",
+  "out": "build",
+  "urlSchemes": ["daytoday"],
+  "macos": {
+    "minimumSystemVersion": "12.0"
+  },
+  "ios": {
+    "minimumSystemVersion": "17.0",
+    "orientations": ["portrait"],
+    "launchScreen": { "background": "#FBF7F0" }
+  }
+}

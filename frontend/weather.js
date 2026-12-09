@@ -1,0 +1,90 @@
+const CONDITIONS = [
+  [[0], '晴天', 'sun'],
+  [[1, 2], '多云', 'clear'],
+  [[3], '阴天', 'cloud'],
+  [[45, 48], '雾', 'haze'],
+  [[51, 53, 55], '毛毛雨', 'umbrella'],
+  [[56, 57, 66, 67], '冻雨', 'umbrella'],
+  [[61], '小雨', 'umbrella'],
+  [[63], '中雨', 'umbrella'],
+  [[65], '大雨', 'umbrella'],
+  [[71], '小雪', 'snowflake'],
+  [[73], '中雪', 'snowflake'],
+  [[75], '大雪', 'snowflake'],
+  [[77], '雪粒', 'snowflake'],
+  [[80, 81, 82], '阵雨', 'umbrella'],
+  [[85, 86], '阵雪', 'snowflake'],
+  [[95, 97], '雷雨', 'bolt'],
+  [[96, 99], '雷雨伴冰雹', 'bolt'],
+];
+
+export function weatherCondition(code) {
+  const match = CONDITIONS.find(([codes]) => codes.includes(code));
+  if (!match) throw new Error('天气服务返回了未知天气代码');
+  return { name: match[1], glyph: match[2] };
+}
+
+export function isWeatherLocation(value) {
+  return !!value && typeof value.name === 'string' && value.name.trim().length > 0
+    && Number.isFinite(value.latitude) && Math.abs(value.latitude) <= 90
+    && Number.isFinite(value.longitude) && Math.abs(value.longitude) <= 180;
+}
+
+async function requestJSON(url) {
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 10000);
+  try {
+    const response = await fetch(url, { signal: controller.signal });
+    if (!response.ok) throw new Error('天气服务暂时不可用，请稍后重试');
+    const data = await response.json();
+    if (data.error) throw new Error('天气服务暂时不可用，请稍后重试');
+    return data;
+  } catch (error) {
+    if (error.name === 'AbortError') throw new Error('天气请求超时，请稍后重试');
+    if (error instanceof TypeError) throw new Error('无法连接天气服务，请检查网络');
+    throw error;
+  } finally {
+    clearTimeout(timeout);
+  }
+}
+
+export async function fetchCurrentWeather(location) {
+  const url = new URL('https://api.open-meteo.com/v1/forecast');
+  url.search = new URLSearchParams({
+    latitude: location.latitude, longitude: location.longitude,
+    current: 'temperature_2m,weather_code', temperature_unit: 'celsius',
+    timezone: 'auto', timeformat: 'unixtime', forecast_days: '1',
+  });
+  const data = await requestJSON(url);
+  const current = data.current;
+  if (!current || !Number.isFinite(current.temperature_2m) || !Number.isFinite(current.time)) {
+    throw new Error('天气服务暂未提供当前天气，请稍后重试');
+  }
+  return {
+    ...weatherCondition(current.weather_code), temperature: current.temperature_2m,
+    updatedAt: current.time * 1000, timezone: data.timezone,
+  };
+}
+
+export async function searchWeatherLocations(query) {
+  const name = query.trim();
+  if ([...name].length < 2) throw new Error('请输入至少两个字的城市名称');
+  const url = new URL('https://geocoding-api.open-meteo.com/v1/search');
+  url.search = new URLSearchParams({ name, count: '5', language: 'zh', format: 'json' });
+  const data = await requestJSON(url);
+  return (data.results || []).map(place => ({
+    name: place.name, latitude: place.latitude, longitude: place.longitude,
+    label: [...new Set([place.name, place.admin1, place.country].filter(Boolean))].join(' · '),
+  }));
+}
+
+export function locateWeather(geolocation = globalThis.navigator?.geolocation) {
+  if (!geolocation) return Promise.reject(new Error('当前环境不支持定位，请搜索城市'));
+  return new Promise((resolve, reject) => {
+    geolocation.getCurrentPosition(
+      position => resolve({ name: '当前位置', latitude: position.coords.latitude, longitude: position.coords.longitude }),
+      error => reject(new Error(error.code === 1 ? '定位权限未开启，请搜索城市' : '定位失败，请搜索城市')),
+      { enableHighAccuracy: false, timeout: 10000, maximumAge: 600000 },
+    );
+  });
+}
