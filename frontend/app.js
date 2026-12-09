@@ -338,6 +338,8 @@ function openWeatherLocationSheet() {
       el('a', { href: 'https://open-meteo.com/', target: '_blank', rel: 'noopener noreferrer', text: 'Weather data by Open-Meteo' }),
       document.createTextNode(' · '),
       el('a', { href: 'https://www.geonames.org/', target: '_blank', rel: 'noopener noreferrer', text: 'GeoNames' }),
+      document.createTextNode(' · '),
+      el('a', { href: 'https://www.bigdatacloud.com/', target: '_blank', rel: 'noopener noreferrer', text: 'BigDataCloud' }),
     ]);
     sheet.append(locate, form, status, results, source);
   }});

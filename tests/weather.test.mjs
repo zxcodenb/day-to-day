@@ -85,11 +85,18 @@ test('accepts valid saved coordinates including the equator and rejects corrupt 
   }
 });
 
-test('uses the actual device position and offers city search when permission is denied or unavailable', async () => {
+test('uses the actual device position to identify its city and reports denied or unavailable location', async t => {
+  t.mock.method(globalThis, 'fetch', async url => {
+    assert.equal(url.origin, 'https://api.bigdatacloud.net');
+    assert.equal(url.searchParams.get('latitude'), '0');
+    assert.equal(url.searchParams.get('longitude'), '121.47');
+    assert.equal(url.searchParams.get('localityLanguage'), 'zh');
+    return response({ lookupSource: 'coordinates', city: '南昌市', locality: '青云谱区' });
+  });
   assert.deepEqual(await locateWeather({ getCurrentPosition(success, failure, options) {
     assert.equal(options.timeout, 10000);
     success({ coords: { latitude: 0, longitude: 121.47 } });
-  } }), { name: '当前位置', latitude: 0, longitude: 121.47 });
+  } }), { name: '南昌市', latitude: 0, longitude: 121.47 });
   await assert.rejects(locateWeather(null), /不支持定位，请搜索城市/);
   await assert.rejects(locateWeather({ getCurrentPosition(success, failure) { failure({ code: 1 }); } }), /权限未开启.*搜索城市/);
   await assert.rejects(locateWeather({ getCurrentPosition(success, failure) { failure({ code: 2 }); } }), /暂时无法获取位置/);
@@ -97,11 +104,12 @@ test('uses the actual device position and offers city search when permission is 
   await assert.rejects(locateWeather({ getCurrentPosition(success) { success({ coords: { latitude: NaN, longitude: 0 } }); } }), /无效位置/);
 });
 
-test('uses native device location on Apple and Android apps, without falling through to WebView permission denial', async () => {
+test('uses native device coordinates to identify a city without falling through to WebView permission denial', async t => {
+  t.mock.method(globalThis, 'fetch', async () => response({ lookupSource: 'coordinates', city: '旧金山' }));
   for (const platform of ['ios', 'android', 'darwin']) {
     const geolocation = { getCurrentPosition() { throw new Error('WebView cannot provide location'); } };
     assert.deepEqual(await currentWeatherLocation({ platform, geolocation, nativeCurrentLocation: async () => ({ latitude: 0, longitude: -122.4 }) }), {
-      name: '当前位置', latitude: 0, longitude: -122.4,
+      name: '旧金山', latitude: 0, longitude: -122.4,
     });
     await assert.rejects(currentWeatherLocation({ platform, geolocation, nativeCurrentLocation: async () => ({ latitude: 91, longitude: 0 }) }), /无效位置/);
     await assert.rejects(currentWeatherLocation({ platform, geolocation, nativeCurrentLocation: async () => { throw new Error('定位权限未开启'); } }), /权限未开启/);
@@ -109,6 +117,51 @@ test('uses native device location on Apple and Android apps, without falling thr
   for (const platform of [undefined, 'linux', 'win32']) {
     assert.deepEqual(await currentWeatherLocation({ platform, geolocation: {
       getCurrentPosition(success) { success({ coords: { latitude: 37.7, longitude: -122.4 } }); },
-    } }), { name: '当前位置', latitude: 37.7, longitude: -122.4 });
+    } }), { name: '旧金山', latitude: 37.7, longitude: -122.4 });
   }
+});
+
+test('uses a real locality when there is no city, without replacing the device coordinates with a city centre', async t => {
+  t.mock.method(globalThis, 'fetch', async () => response({ lookupSource: 'coordinates', city: ' ', locality: ' 梅岭镇 ', latitude: 29, longitude: 116 }));
+  assert.deepEqual(await currentWeatherLocation({ platform: 'ios', nativeCurrentLocation: async () => ({ latitude: 28.65, longitude: 115.90 }) }), {
+    name: '梅岭镇', latitude: 28.65, longitude: 115.90,
+  });
+});
+
+test('rejects missing city data and IP guesses rather than presenting them as a GPS city', async t => {
+  const fetch = t.mock.method(globalThis, 'fetch');
+  for (const data of [
+    { lookupSource: 'coordinates', city: '', locality: '' },
+    { lookupSource: 'coordinates', principalSubdivision: '江西省' },
+    { lookupSource: 'ip', city: '其他城市' },
+  ]) {
+    fetch.mock.mockImplementation(async () => response(data));
+    await assert.rejects(currentWeatherLocation({ platform: 'darwin', nativeCurrentLocation: async () => location }), /未能识别当前位置的城市/);
+  }
+});
+
+test('reports city lookup network, timeout and HTTP failures separately from weather failures', async t => {
+  const fetch = t.mock.method(globalThis, 'fetch');
+  for (const [implementation, message] of [
+    [async () => response({}, 503), /城市查询服务暂时不可用/],
+    [async () => response({ error: true }), /城市查询服务暂时不可用/],
+    [async () => { throw new TypeError('Failed to fetch'); }, /无法连接城市查询服务/],
+    [async () => { throw new DOMException('Aborted', 'AbortError'); }, /城市查询请求超时/],
+  ]) {
+    fetch.mock.mockImplementation(implementation);
+    await assert.rejects(currentWeatherLocation({ platform: 'ios', nativeCurrentLocation: async () => location }), message);
+  }
+});
+
+test('keeps the resolved city and original GPS coordinates through the weather request', async t => {
+  t.mock.method(globalThis, 'fetch', async url => {
+    if (url.origin === 'https://api.bigdatacloud.net') return response({ lookupSource: 'coordinates', city: '南昌市' });
+    assert.equal(url.origin, 'https://api.open-meteo.com');
+    assert.equal(url.searchParams.get('latitude'), '28.65');
+    assert.equal(url.searchParams.get('longitude'), '115.9');
+    return response({ timezone: 'Asia/Shanghai', current: { temperature_2m: 7, weather_code: 3, time: 1796826600 } });
+  });
+  const place = await currentWeatherLocation({ platform: 'ios', nativeCurrentLocation: async () => ({ latitude: 28.65, longitude: 115.90 }) });
+  const weather = await fetchCurrentWeather(place);
+  assert.equal(`${place.name} · ${weather.name} ${Math.round(weather.temperature)}°C`, '南昌市 · 阴天 7°C');
 });

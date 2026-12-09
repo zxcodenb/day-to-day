@@ -30,18 +30,18 @@ export function isWeatherLocation(value) {
     && Number.isFinite(value.longitude) && Math.abs(value.longitude) <= 180;
 }
 
-async function requestJSON(url) {
+async function requestJSON(url, service = '天气') {
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), 10000);
   try {
     const response = await fetch(url, { signal: controller.signal });
-    if (!response.ok) throw new Error('天气服务暂时不可用，请稍后重试');
+    if (!response.ok) throw new Error(`${service}服务暂时不可用，请稍后重试`);
     const data = await response.json();
-    if (data.error) throw new Error('天气服务暂时不可用，请稍后重试');
+    if (data.error) throw new Error(`${service}服务暂时不可用，请稍后重试`);
     return data;
   } catch (error) {
-    if (error.name === 'AbortError') throw new Error('天气请求超时，请稍后重试');
-    if (error instanceof TypeError) throw new Error('无法连接天气服务，请检查网络');
+    if (error.name === 'AbortError') throw new Error(`${service}请求超时，请稍后重试`);
+    if (error instanceof TypeError) throw new Error(`无法连接${service}服务，请检查网络`);
     throw error;
   } finally {
     clearTimeout(timeout);
@@ -78,29 +78,34 @@ export async function searchWeatherLocations(query) {
   }));
 }
 
+async function resolveWeatherCity(coordinates) {
+  const place = { name: '当前位置', latitude: coordinates.latitude, longitude: coordinates.longitude };
+  if (!isWeatherLocation(place)) throw new Error('定位服务返回了无效位置');
+  const url = new URL('https://api.bigdatacloud.net/data/reverse-geocode-client');
+  url.search = new URLSearchParams({ latitude: place.latitude, longitude: place.longitude, localityLanguage: 'zh' });
+  const data = await requestJSON(url, '城市查询');
+  const name = data.city?.trim() || data.locality?.trim();
+  if (data.lookupSource !== 'coordinates' || !name) throw new Error('未能识别当前位置的城市，请重试或搜索城市');
+  place.name = name;
+  return place;
+}
+
 export function locateWeather(geolocation = globalThis.navigator?.geolocation) {
   if (!geolocation) return Promise.reject(new Error('当前环境不支持定位，请搜索城市'));
   return new Promise((resolve, reject) => {
     geolocation.getCurrentPosition(
-      position => {
-        const place = { name: '当前位置', latitude: position.coords.latitude, longitude: position.coords.longitude };
-        if (!isWeatherLocation(place)) reject(new Error('定位服务返回了无效位置'));
-        else resolve(place);
-      },
+      position => resolve(position.coords),
       error => reject(new Error(error.code === 1
         ? '定位权限未开启，请在系统设置中允许定位，或搜索城市'
         : error.code === 3 ? '定位超时，请重试或搜索城市' : '暂时无法获取位置，请重试或搜索城市')),
       { enableHighAccuracy: false, timeout: 10000, maximumAge: 600000 },
     );
-  });
+  }).then(resolveWeatherCity);
 }
 
 export async function currentWeatherLocation({ platform, nativeCurrentLocation, geolocation } = {}) {
   if (['ios', 'android', 'darwin'].includes(platform) && nativeCurrentLocation) {
-    const coordinates = await nativeCurrentLocation();
-    const place = { name: '当前位置', latitude: coordinates.latitude, longitude: coordinates.longitude };
-    if (!isWeatherLocation(place)) throw new Error('定位服务返回了无效位置');
-    return place;
+    return resolveWeatherCity(await nativeCurrentLocation());
   }
   return locateWeather(geolocation);
 }
