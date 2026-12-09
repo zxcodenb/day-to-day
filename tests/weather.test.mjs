@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { fetchCurrentWeather, isWeatherLocation, locateWeather, searchWeatherLocations, weatherCondition } from '../frontend/weather.js';
+import { currentWeatherLocation, fetchCurrentWeather, isWeatherLocation, locateWeather, searchWeatherLocations, weatherCondition } from '../frontend/weather.js';
 
 const location = { name: '上海', latitude: 31.23, longitude: 121.47 };
 const response = (data, status = 200) => new Response(JSON.stringify(data), { status });
@@ -91,6 +91,24 @@ test('uses the actual device position and offers city search when permission is 
     success({ coords: { latitude: 0, longitude: 121.47 } });
   } }), { name: '当前位置', latitude: 0, longitude: 121.47 });
   await assert.rejects(locateWeather(null), /不支持定位，请搜索城市/);
-  await assert.rejects(locateWeather({ getCurrentPosition(success, failure) { failure({ code: 1 }); } }), /权限未开启，请搜索城市/);
-  await assert.rejects(locateWeather({ getCurrentPosition(success, failure) { failure({ code: 3 }); } }), /定位失败，请搜索城市/);
+  await assert.rejects(locateWeather({ getCurrentPosition(success, failure) { failure({ code: 1 }); } }), /权限未开启.*搜索城市/);
+  await assert.rejects(locateWeather({ getCurrentPosition(success, failure) { failure({ code: 2 }); } }), /暂时无法获取位置/);
+  await assert.rejects(locateWeather({ getCurrentPosition(success, failure) { failure({ code: 3 }); } }), /定位超时.*搜索城市/);
+  await assert.rejects(locateWeather({ getCurrentPosition(success) { success({ coords: { latitude: NaN, longitude: 0 } }); } }), /无效位置/);
+});
+
+test('uses native device location on Apple and Android apps, without falling through to WebView permission denial', async () => {
+  for (const platform of ['ios', 'android', 'darwin']) {
+    const geolocation = { getCurrentPosition() { throw new Error('WebView cannot provide location'); } };
+    assert.deepEqual(await currentWeatherLocation({ platform, geolocation, nativeCurrentLocation: async () => ({ latitude: 0, longitude: -122.4 }) }), {
+      name: '当前位置', latitude: 0, longitude: -122.4,
+    });
+    await assert.rejects(currentWeatherLocation({ platform, geolocation, nativeCurrentLocation: async () => ({ latitude: 91, longitude: 0 }) }), /无效位置/);
+    await assert.rejects(currentWeatherLocation({ platform, geolocation, nativeCurrentLocation: async () => { throw new Error('定位权限未开启'); } }), /权限未开启/);
+  }
+  for (const platform of [undefined, 'linux', 'win32']) {
+    assert.deepEqual(await currentWeatherLocation({ platform, geolocation: {
+      getCurrentPosition(success) { success({ coords: { latitude: 37.7, longitude: -122.4 } }); },
+    } }), { name: '当前位置', latitude: 37.7, longitude: -122.4 });
+  }
 });

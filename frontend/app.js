@@ -1,7 +1,7 @@
+import { currentWeatherLocation, fetchCurrentWeather, isWeatherLocation, searchWeatherLocations } from './weather.js';
 import { swatch, isDark } from './assets/color.js';
 import { GLYPHS, STICKERS as ART_STICKERS } from './assets/art.js';
 import { makeSky } from './assets/sky.js';
-import { fetchCurrentWeather, isWeatherLocation, locateWeather, searchWeatherLocations } from './weather.js';
 
 const $ = (selector, root = document) => root.querySelector(selector);
 const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
@@ -55,7 +55,7 @@ let widgetMode = initialParameters.get('view') === 'widgets';
 let viewDate, calendarMode = false, openModal = null, lastFocus = null, toastTimer;
 let sky, deletionArmed = false;
 const WEATHER_LOCATION_KEY = 'daytoday-weather-location-v1';
-let weatherLocation, liveWeather, weatherLoading = false, weatherError = '', weatherAttemptAt = 0, weatherRevision = 0;
+let weatherLocation, liveWeather, weatherLoading = false, weatherLocating = false, weatherError = '', weatherAttemptAt = 0, weatherRevision = 0;
 
 // Native builds call the Go service. A browser can open the same UI using
 // its own local journal; demo changes are held in memory in both runtimes.
@@ -224,27 +224,58 @@ function addInline(kind, date) {
   button.addEventListener('click', e => { e.stopPropagation(); openItemSheet(date, null, kind); });
   return button;
 }
-function renderLiveWeather(group) {
-  let text = '设置天气位置';
-  if (weatherLocation) {
-    const conditions = weatherLoading ? '天气更新中…' : liveWeather ? `${liveWeather.name} ${Math.round(liveWeather.temperature)}°C` : '天气暂不可用';
-    text = `${weatherLocation.name} · ${conditions}`;
-  }
-  const button = el('button', { type: 'button', 'aria-label': `${text}，查看天气或切换城市`, onClick: openWeatherLocationSheet });
-  button.append(icon(liveWeather?.glyph || 'cloud'), document.createTextNode(text));
-  group.replaceChildren(button);
+function weatherSettingsValue() {
+  if (weatherLocating) return '正在获取位置…';
+  if (!weatherLocation) return weatherError || '未设置';
+  if (weatherLoading) return `${weatherLocation.name} · 更新中…`;
+  if (liveWeather) return `${weatherLocation.name} · ${liveWeather.name} ${Math.round(liveWeather.temperature)}°C`;
+  return `${weatherLocation.name} · ${weatherError || '天气暂不可用'}`;
 }
-function createLiveWeather() {
-  const group = el('div', { class: 'live-weather', 'data-live-weather': true, 'aria-live': 'polite' });
-  renderLiveWeather(group);
-  return group;
+function renderWeatherSettings(button) {
+  $('.weather-setting-value', button).textContent = weatherSettingsValue();
+}
+function createWeatherSettingsAction() {
+  const button = el('button', { type: 'button', class: 'settings-action weather-setting', 'data-weather-setting': true, onClick: openWeatherLocationSheet });
+  button.append(el('span', { text: '天气' }), el('span', { class: 'weather-setting-value' }));
+  renderWeatherSettings(button);
+  return button;
+}
+function updateWeatherSettings() {
+  $$('[data-weather-setting]').forEach(renderWeatherSettings);
+  const details = $('#sheet [data-weather-details]');
+  if (details) details.textContent = weatherLocation
+    ? liveWeather ? `${weatherLocation.name} · ${liveWeather.name} ${Math.round(liveWeather.temperature)}°C` : weatherLoading ? '天气更新中…' : weatherError || `${weatherLocation.name} · 天气暂不可用`
+    : weatherLocating ? '正在获取当前位置…' : weatherError || '尚未设置天气位置';
+}
+function getCurrentWeatherLocation() {
+  return currentWeatherLocation({
+    platform: window.mygo?.platform,
+    nativeCurrentLocation: () => window.mygo.call('Journal.CurrentWeatherLocation'),
+  });
+}
+async function requestStartupWeatherLocation() {
+  if (weatherLocating || demo) return;
+  const savedLocation = weatherLocation;
+  weatherLocating = true; weatherError = '';
+  updateWeatherSettings();
+  try {
+    const place = await getCurrentWeatherLocation();
+    if (!isWeatherLocation(place)) throw new Error('定位服务返回了无效位置');
+    weatherLocation = place;
+    try { localStorage.setItem(WEATHER_LOCATION_KEY, JSON.stringify(place)); }
+    catch { /* Weather still works for this launch when storage is unavailable. */ }
+  } catch (error) {
+    weatherError = error.message;
+    weatherLocation = savedLocation;
+  } finally { weatherLocating = false; updateWeatherSettings(); }
+  if (weatherLocation) await refreshLiveWeather(true);
 }
 async function refreshLiveWeather(force = false) {
   if (!weatherLocation || (!force && (document.hidden || weatherLoading || Date.now() - weatherAttemptAt < 15 * 60 * 1000))) return;
   const revision = ++weatherRevision;
   weatherAttemptAt = Date.now();
   weatherLoading = true; liveWeather = null; weatherError = '';
-  $$('[data-live-weather]').forEach(renderLiveWeather);
+  updateWeatherSettings();
   try {
     const result = await fetchCurrentWeather(weatherLocation);
     if (revision === weatherRevision) liveWeather = result;
@@ -253,7 +284,7 @@ async function refreshLiveWeather(force = false) {
   } finally {
     if (revision === weatherRevision) {
       weatherLoading = false;
-      $$('[data-live-weather]').forEach(renderLiveWeather);
+      updateWeatherSettings();
     }
   }
 }
@@ -261,17 +292,17 @@ function openWeatherLocationSheet() {
   openSheet({ title: '天气', className: 'form-sheet', render(sheet) {
     let operation = 0;
     const isActive = control => !$('#overlay').hidden && sheet.contains(control);
-    if (weatherLocation) {
-      const summary = liveWeather ? `${weatherLocation.name} · ${liveWeather.name} ${Math.round(liveWeather.temperature)}°C` : weatherLoading ? '天气更新中…' : weatherError;
-      sheet.append(el('p', { class: 'weather-details', text: summary }));
-      if (liveWeather) sheet.append(el('p', { class: 'date-label', text: `更新于 ${new Date(liveWeather.updatedAt).toLocaleString('zh-CN', { timeZone: liveWeather.timezone, month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' })}` }));
-      sheet.append(el('button', { type: 'button', class: 'text-button', text: '刷新天气', disabled: weatherLoading, onClick: () => { closeSheet(); void refreshLiveWeather(true); } }));
-    }
+    const summary = weatherLocation
+      ? liveWeather ? `${weatherLocation.name} · ${liveWeather.name} ${Math.round(liveWeather.temperature)}°C` : weatherLoading ? '天气更新中…' : weatherError || `${weatherLocation.name} · 天气暂不可用`
+      : weatherLocating ? '正在获取当前位置…' : weatherError || '尚未设置天气位置';
+    sheet.append(el('p', { class: 'weather-details', 'data-weather-details': true, text: summary }));
+    if (liveWeather) sheet.append(el('p', { class: 'date-label', text: `更新于 ${new Date(liveWeather.updatedAt).toLocaleString('zh-CN', { timeZone: liveWeather.timezone, month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' })}` }));
+    if (weatherLocation) sheet.append(el('button', { type: 'button', class: 'text-button', text: '刷新天气', disabled: weatherLoading, onClick: () => { closeSheet(); void refreshLiveWeather(true); } }));
     const status = el('p', { class: 'form-error', role: 'status' });
     const results = el('div', { class: 'menu-list weather-location-results' });
     const choose = async place => {
       try {
-        localStorage.setItem(WEATHER_LOCATION_KEY, JSON.stringify(place));
+        try { localStorage.setItem(WEATHER_LOCATION_KEY, JSON.stringify(place)); } catch { /* In-memory selection still works when storage is unavailable. */ }
         weatherLocation = place;
         closeSheet();
         await refreshLiveWeather(true);
@@ -281,7 +312,7 @@ function openWeatherLocationSheet() {
       const request = ++operation;
       locate.disabled = true; status.textContent = '正在定位…'; results.replaceChildren();
       try {
-        const place = await locateWeather();
+        const place = await getCurrentWeatherLocation();
         if (request === operation && isActive(locate)) await choose(place);
       } catch (error) { if (request === operation && isActive(locate)) status.textContent = error.message; }
       finally { locate.disabled = false; }
@@ -389,7 +420,6 @@ function renderMain() {
   ensureSky(day.feeling || 'sunny', day.ending);
   main.replaceChildren();
   main.append(el('p', { class: 'date-label', text: dateText(date) }));
-  if (isToday) main.append(createLiveWeather());
   if (day.feeling) main.append(renderSentence(date, day, editable));
   else if (isToday || (demo && date === today)) {
     const empty = el('section', { class: 'empty-sentence' });
@@ -729,7 +759,7 @@ function openSettings() {
       await saveSettings({ notifications: value });
     });
     list.append(size, motion, notifications);
-    list.append(el('button', { type: 'button', class: 'settings-action', onClick: openWeatherLocationSheet }, [el('span', { text: '天气位置' }), el('span', { text: weatherLocation?.name || '未设置' })]));
+    list.append(createWeatherSettingsAction());
     const section = el('div', { class: 'settings-section' });
     for (const [title, format] of [['导出 Markdown', 'md'], ['导出 JSON', 'json']]) {
       const action = el('button', { type: 'button', class: 'settings-action', onClick: () => exportJournal(format) }, [el('span', { text: title }), icon('arrowRight')]);
@@ -785,7 +815,8 @@ async function refresh() {
       } catch { /* A damaged weather preference must not prevent opening the journal. */ }
     }
     renderMain();
-    void refreshLiveWeather();
+    if (!demo) void requestStartupWeatherLocation();
+    else void refreshLiveWeather();
   } catch (error) {
     activeRoot().replaceChildren(el('p', { class: 'error-state', text: '今天的日记暂时打不开。' }), el('button', { class: 'primary-button', type: 'button', text: '再试一次', onClick: refresh }));
     showToast(error.message);
@@ -817,7 +848,7 @@ function renderWidgets(main) {
   main.replaceChildren();
   const day = onlineDay(state.days[today]);
   const weather = weatherInfo(day.feeling);
-  main.append(el('p', { class: 'date-label', text: '小组件' }), createLiveWeather());
+  main.append(el('p', { class: 'date-label', text: '小组件' }));
   const small = el('article', { class: 'widget widget-small', 'aria-label': '小尺寸日记小组件' });
   small.style.setProperty('--widget-sky', swatch(day.feeling || 'sunny', day.ending));
   if (weather) small.append(icon(weather.glyph));

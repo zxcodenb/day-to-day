@@ -8,11 +8,13 @@
   "out": "build",
   "urlSchemes": ["daytoday"],
   "macos": {
-    "minimumSystemVersion": "12.0"
+    "minimumSystemVersion": "12.0",
+    "infoPlist": { "NSLocationUsageDescription": "用于获取当前位置并查询当地实时天气。" }
   },
   "ios": {
     "minimumSystemVersion": "17.0",
     "orientations": ["portrait"],
-    "launchScreen": { "background": "#FBF7F0" }
+    "launchScreen": { "background": "#FBF7F0" },
+    "infoPlist": { "NSLocationWhenInUseUsageDescription": "用于获取当前位置并查询当地实时天气。" }
   }
 }

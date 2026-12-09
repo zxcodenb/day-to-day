@@ -48,9 +48,6 @@ body.mobile .window-drag { height: 0; }
 .weather-inline { display: inline; font: inherit; letter-spacing: inherit; white-space: nowrap; }
 .weather-inline .gly { width: .75em; height: .75em; margin-right: .13em; vertical-align: -.015em; }
 .weather-inline:active { opacity: .6; }
-.live-weather { margin: -5px 0 17px; }
-.live-weather > button { display: inline-flex; align-items: center; gap: 6px; font-size: 14px; font-weight: 550; color: var(--meta); text-align: left; }
-.live-weather .gly { width: 17px; height: 17px; }
 .weather-details { font-size: 18px; font-weight: 600; line-height: 1.6; margin: 0 0 12px; }
 .weather-location-search { display: flex; gap: 10px; margin-top: 20px; }
 .weather-location-search input { min-width: 0; flex: 1; border: 0; border-radius: 12px; background: var(--pill); padding: 11px 12px; font-size: 16px; }
@@ -136,6 +133,7 @@ body.mobile .window-drag { height: 0; }
 .settings-list select { background: transparent; border: 0; font-size: 14px; color: var(--meta); }
 .settings-action { display: flex; justify-content: space-between; align-items: center; width: 100%; text-align: left; min-height: 57px; border-top: 1px solid var(--rule); font-size: 15px; }
 .settings-action .gly { width: 17px; height: 17px; color: var(--meta); }
+.weather-setting-value { min-width: 0; max-width: 65%; color: var(--meta); font-size: 14px; text-align: right; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .settings-section { margin-top: 24px; }
 .settings-footer { font-size: 12px; color: var(--lead); text-align: center; margin: 26px 0 0; letter-spacing: .3px; }
 .menu-list button { display: flex; align-items: center; gap: 13px; width: 100%; padding: 17px 0; border-bottom: 1px solid var(--rule); text-align: left; font-size: 18px; font-weight: 550; }

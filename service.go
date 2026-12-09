@@ -54,6 +54,15 @@ func (j *Journal) Load(demo bool) (journal.Snapshot, error) {
 	return s.Snapshot(), nil
 }
 
+type WeatherCoordinates struct {
+	Latitude  float64 `json:"latitude"`
+	Longitude float64 `json:"longitude"`
+}
+
+func (j *Journal) CurrentWeatherLocation(ctx context.Context) (WeatherCoordinates, error) {
+	return resolveWeatherLocation(ctx, currentWeatherCoordinates)
+}
+
 func (j *Journal) SetFeeling(demo bool, date string, feeling journal.Feeling, ending bool) (journal.Snapshot, error) {
 	s, err := j.store(demo)
 	if err != nil {
