@@ -30,7 +30,7 @@ button, a, [role="button"] { -webkit-user-select: none; user-select: none; }
 svg { display: inline-block; fill: none; vertical-align: middle; flex-shrink: 0; }
 .gly { width: 24px; height: 24px; }
 .stk { width: 1em; height: 1em; overflow: visible; transform: rotate(var(--tilt, 0deg)); filter: drop-shadow(0 3px 2px rgb(31 27 22 / .22)); }
-.app-shell { position: relative; min-height: 100svh; isolation: isolate; }
+.app-shell { position: relative; min-height: 100svh; padding-top: env(safe-area-inset-top, 0px); isolation: isolate; }
 .window-drag { height: 32px; --app-region: drag; }
 body.mobile .window-drag { height: 0; }
 .sky, .sky-fallback { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: -1; }
@@ -84,7 +84,7 @@ body.mobile .window-drag { height: 0; }
 .fab.add-fab .gly { width: 26px; height: 26px; }
 .fab:active { transform: scale(.91); box-shadow: 0 1px 3px rgb(31 27 22 / .08); }
 .sheet-overlay { position: fixed; z-index: 20; inset: 0; display: flex; align-items: flex-end; justify-content: center; padding: 8px; background: rgb(31 27 22 / .23); animation: dim-in .24s var(--ease); }
-.sheet { width: 100%; max-width: 560px; max-height: calc(100dvh - 52px); overflow-y: auto; overscroll-behavior: contain; position: relative; padding: 31px 26px 29px; border-radius: 40px; background: var(--paper); animation: sheet-in .44s var(--ease); box-shadow: 0 -1px 0 rgb(255 255 255 / .45); scrollbar-width: none; outline: none; }
+.sheet { width: 100%; max-width: 560px; max-height: calc(100dvh - max(52px, calc(env(safe-area-inset-top, 0px) + 16px))); overflow-y: auto; overscroll-behavior: contain; position: relative; padding: 31px 26px 29px; border-radius: 40px; background: var(--paper); animation: sheet-in .44s var(--ease); box-shadow: 0 -1px 0 rgb(255 255 255 / .45); scrollbar-width: none; outline: none; }
 .sheet::before { content: ""; width: 35px; height: 5px; border-radius: 8px; background: rgb(31 27 22 / .25); position: absolute; top: 5px; left: calc(50% - 17.5px); }
 .sheet-close { position: absolute; top: 21px; right: 20px; width: 30px; height: 30px; display: grid; place-items: center; background: var(--pill); border-radius: 50%; }
 .sheet-close .gly { width: 16px; height: 16px; }
@@ -215,7 +215,7 @@ body.desktop .toolbar { height: 56px; padding-top: 2px; margin-top: 17px; }
 .field-row[role="switch"] { width: 100%; text-align: left; }
 [role="switch"][aria-checked="true"] > .switch { background: var(--ink); }
 [role="switch"][aria-checked="true"] > .switch::after { transform: translateX(17px); }
-.showing-calendar .toolbar { position: absolute; right: 10px; top: 0; height: 32px; margin: 0; padding: 0; z-index: 5; gap: 10px; }
+.showing-calendar .toolbar { position: absolute; right: 10px; top: env(safe-area-inset-top, 0px); height: 32px; margin: 0; padding: 0; z-index: 5; gap: 10px; }
 .showing-calendar #main { padding-top: 0; }
 .showing-calendar #settings-toggle { display: none; }
 .showing-calendar .toolbar .gly { width: 17px; height: 17px; }
