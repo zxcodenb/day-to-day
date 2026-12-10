@@ -70,7 +70,7 @@ body.mobile .window-drag { height: 0; }
 .reflection-date { color: var(--meta); font-size: 12px; margin-bottom: 9px; }
 .reflection-text { margin: 0; line-height: 1.75; font-size: 17px; white-space: pre-wrap; overflow-wrap: anywhere; }
 .empty-sentence { padding-top: 11px; }
-.empty-sentence .weather-inline { border-bottom: 2px solid var(--rule); }
+.empty-sentence button.weather-inline { border-bottom: 2px solid var(--rule); }
 .empty-actions { margin-top: 33px; }
 .text-button { font-size: 15px; font-weight: 550; color: var(--meta); display: inline-flex; align-items: center; gap: 8px; padding: 8px 0; }
 .text-button .gly { width: 18px; height: 18px; }

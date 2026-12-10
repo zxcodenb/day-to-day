@@ -1,19 +1,10 @@
-import { currentWeatherLocation, fetchCurrentWeather, isWeatherLocation, searchWeatherLocations } from './weather.js';
+import { WEATHER_MOODS, currentWeatherLocation, fetchCurrentWeather, isWeatherLocation, searchWeatherLocations, weatherInfo } from './weather.js';
 import { swatch, isDark } from './assets/color.js';
 import { GLYPHS, STICKERS as ART_STICKERS } from './assets/art.js';
 import { makeSky } from './assets/sky.js';
 
 const $ = (selector, root = document) => root.querySelector(selector);
 const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
-const WEATHER = [
-  { id: 'sunny', name: '晴天', meaning: '明朗、有劲', glyph: 'sun' },
-  { id: 'clear', name: '多云', meaning: '平稳、心里有底', glyph: 'clear' },
-  { id: 'cloudy', name: '阴天', meaning: '一般、还行', glyph: 'cloud' },
-  { id: 'hazy', name: '雾天', meaning: '迷糊、有点累', glyph: 'haze' },
-  { id: 'snowy', name: '雪天', meaning: '慢下来、不想动', glyph: 'snowflake' },
-  { id: 'rainy', name: '雨天', meaning: '低落、难过', glyph: 'umbrella' },
-  { id: 'stormy', name: '雷雨', meaning: '喘不过气', glyph: 'bolt' },
-];
 const STICKERS = [
   ['phone', '手机'], ['gift', '礼物'], ['shoe', '跑步'], ['tooth', '牙医'],
   ['book', '书'], ['coffee', '咖啡'], ['heart', '爱心'], ['home', '家'],
@@ -156,7 +147,7 @@ function dateText(key, long = true) {
   const weekday = '日一二三四五六'[d.getDay()];
   return `${d.getMonth() + 1}月${d.getDate()}日${long ? ` 星期${weekday}` : ''}`;
 }
-function weatherInfo(key) { return WEATHER.find(w => w.id === key); }
+function suggestedFeeling(date) { return !demo && date === today ? liveWeather?.feeling : undefined; }
 function sentenceTemperature(feeling) { return feeling && weatherInfo(feeling) ? feeling : 'sunny'; }
 function ensureSky(feeling = 'sunny', ending = '') {
   const fallback = $('#sky-fallback');
@@ -187,7 +178,6 @@ function applySettings() {
 }
 function currentDay() { return state.days[viewDate]; }
 function canCorrectDate(date) { return date === today || date === yesterday; }
-function canMutateDay(date) { return canCorrectDate(date); }
 function activeRoot() { return $('#main'); }
 function onlineDay(day) { return !day || !day.items ? { items: [], reflections: [] } : day; }
 function renderTaskRow(item, date) {
@@ -240,12 +230,16 @@ function createWeatherSettingsAction() {
   renderWeatherSettings(button);
   return button;
 }
+function weatherDetailsValue() {
+  if (!weatherLocation) return weatherLocating ? '正在获取当前位置…' : weatherError || '尚未设置天气位置';
+  if (weatherLoading) return '天气更新中…';
+  if (liveWeather) return `${weatherLocation.name} · ${liveWeather.name} ${Math.round(liveWeather.temperature)}°C`;
+  return weatherError || `${weatherLocation.name} · 天气暂不可用`;
+}
 function updateWeatherSettings() {
   $$('[data-weather-setting]').forEach(renderWeatherSettings);
   const details = $('#sheet [data-weather-details]');
-  if (details) details.textContent = weatherLocation
-    ? liveWeather ? `${weatherLocation.name} · ${liveWeather.name} ${Math.round(liveWeather.temperature)}°C` : weatherLoading ? '天气更新中…' : weatherError || `${weatherLocation.name} · 天气暂不可用`
-    : weatherLocating ? '正在获取当前位置…' : weatherError || '尚未设置天气位置';
+  if (details) details.textContent = weatherDetailsValue();
 }
 function getCurrentWeatherLocation() {
   return currentWeatherLocation({
@@ -274,29 +268,26 @@ async function refreshLiveWeather(force = false) {
   if (!weatherLocation || (!force && (document.hidden || weatherLoading || Date.now() - weatherAttemptAt < 15 * 60 * 1000))) return;
   const revision = ++weatherRevision;
   weatherAttemptAt = Date.now();
-  weatherLoading = true; liveWeather = null; weatherError = '';
+  weatherLoading = true; weatherError = '';
   updateWeatherSettings();
-  try {
-    const result = await fetchCurrentWeather(weatherLocation);
-    if (revision === weatherRevision) liveWeather = result;
-  } catch (error) {
-    if (revision === weatherRevision) weatherError = error.message;
-  } finally {
-    if (revision === weatherRevision) {
-      weatherLoading = false;
-      updateWeatherSettings();
-    }
-  }
+  let result, errorMessage = '';
+  try { result = await fetchCurrentWeather(weatherLocation); }
+  catch (error) { errorMessage = error.message; }
+  if (revision !== weatherRevision) return;
+  const previousFeeling = suggestedFeeling(today);
+  liveWeather = result;
+  weatherError = errorMessage;
+  weatherLoading = false;
+  updateWeatherSettings();
+  if (state && viewDate === today && !calendarMode && !widgetMode && !state.days[today]?.feeling
+      && previousFeeling !== suggestedFeeling(today)) renderMain();
 }
 function openWeatherLocationSheet() {
   openSheet({ title: '天气', className: 'form-sheet', render(sheet) {
     let operation = 0;
     const isActive = control => !$('#overlay').hidden && sheet.contains(control);
-    const summary = weatherLocation
-      ? liveWeather ? `${weatherLocation.name} · ${liveWeather.name} ${Math.round(liveWeather.temperature)}°C` : weatherLoading ? '天气更新中…' : weatherError || `${weatherLocation.name} · 天气暂不可用`
-      : weatherLocating ? '正在获取当前位置…' : weatherError || '尚未设置天气位置';
-    sheet.append(el('p', { class: 'weather-details', 'data-weather-details': true, text: summary }));
-    if (liveWeather) sheet.append(el('p', { class: 'date-label', text: `更新于 ${new Date(liveWeather.updatedAt).toLocaleString('zh-CN', { timeZone: liveWeather.timezone, month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' })}` }));
+    sheet.append(el('p', { class: 'weather-details', 'data-weather-details': true, text: weatherDetailsValue() }));
+    if (liveWeather && !weatherLoading) sheet.append(el('p', { class: 'date-label', text: `更新于 ${new Date(liveWeather.updatedAt).toLocaleString('zh-CN', { timeZone: liveWeather.timezone, month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' })}` }));
     if (weatherLocation) sheet.append(el('button', { type: 'button', class: 'text-button', text: '刷新天气', disabled: weatherLoading, onClick: () => { closeSheet(); void refreshLiveWeather(true); } }));
     const status = el('p', { class: 'form-error', role: 'status' });
     const results = el('div', { class: 'menu-list weather-location-results' });
@@ -344,25 +335,24 @@ function openWeatherLocationSheet() {
     sheet.append(locate, form, status, results, source);
   }});
 }
-function createWeatherInline(date, day, editable) {
-  const group = el('span', { class: 'weather-inline' });
-  if (!day.feeling) {
-    group.append(el('button', { type: 'button', class: 'weather-inline', 'aria-label': '选择今天的心情', text: '心情' }));
-    if (editable) group.firstElementChild.addEventListener('click', () => openWeatherSheet(date, false));
-    else group.append(el('span', { class: 'lead', text: '未记录' }));
-    return group;
+function renderMoodSentence(date, feeling) {
+  const sentence = el('p', { class: 'sentence' });
+  const info = weatherInfo(feeling);
+  if (!info) {
+    sentence.append(el('span', { class: 'lead', text: '今天的心情' }), document.createTextNode(' '));
+    sentence.append(el('button', { class: 'weather-inline', type: 'button', 'aria-label': '选择今天的心情', onClick: () => openWeatherSheet(date, false) }, [icon('sun'), document.createTextNode('怎么样？')]));
+    return sentence;
   }
-  const info = weatherInfo(day.feeling);
-  const button = el(date === today ? 'button' : 'span', { class: 'weather-inline', type: date === today ? 'button' : null, 'aria-label': date === today ? `${info.name}，点击更改` : info.name });
-  button.append(icon(info.glyph), document.createTextNode(info.name));
-  if (editable && date === today) button.addEventListener('click', () => openWeatherSheet(date, false));
-  group.append(button, el('span', { class: 'punct', text: '。' }));
-  return group;
+  const isToday = date === today;
+  const button = el(isToday ? 'button' : 'span', { class: 'weather-inline', type: isToday ? 'button' : null, 'aria-label': isToday ? `${info.name}，点击更改` : info.name }, [icon(info.glyph), document.createTextNode(info.name)]);
+  if (isToday) button.addEventListener('click', () => openWeatherSheet(date, false));
+  sentence.append(el('span', { class: 'lead', text: isToday ? '今天心情是' : '那天心情是' }),
+    el('span', { class: 'weather-inline' }, [button, el('span', { class: 'punct', text: '。' })]));
+  return sentence;
 }
 function splitItems(day) { return { intention: day.items.filter(i => i.kind === 'intention'), remember: day.items.filter(i => i.kind === 'remember') }; }
-function renderSentence(date, day, editable) {
-  const sentence = el('p', { class: 'sentence' });
-  sentence.append(el('span', { class: 'lead', text: date === today ? '今天心情是' : '那天心情是' }), createWeatherInline(date, day, editable));
+function renderSentence(date, day) {
+  const sentence = renderMoodSentence(date, day.feeling);
   const { intention, remember } = splitItems(day);
   const renderList = (items, kind, label) => {
     if (!items.length && date !== today) return;
@@ -418,19 +408,14 @@ function renderMain() {
   const date = viewDate || today;
   const isToday = date === today;
   const day = onlineDay(state.days[date]);
-  const editable = canMutateDay(date);
-  ensureSky(day.feeling || 'sunny', day.ending);
+  const feeling = day.feeling || suggestedFeeling(date);
+  ensureSky(feeling, day.ending);
   main.replaceChildren();
   main.append(el('p', { class: 'date-label', text: dateText(date) }));
-  if (day.feeling) main.append(renderSentence(date, day, editable));
-  else if (isToday || (demo && date === today)) {
-    const empty = el('section', { class: 'empty-sentence' });
-    const sentence = el('p', { class: 'sentence' });
-    sentence.append(el('span', { class: 'lead', text: '今天的心情' }), document.createTextNode(' '));
-    sentence.append(el('button', { class: 'weather-inline', type: 'button', 'aria-label': '选择今天的心情' }, [icon('sun'), document.createTextNode('怎么样？')]));
-    sentence.lastChild.addEventListener('click', () => openWeatherSheet(date, false));
-    empty.append(sentence);
-    if (isToday) empty.append(el('div', { class: 'empty-actions' }, el('button', { class: 'text-button', type: 'button', onClick: () => openWeatherSheet(date, false) }, [icon('sun'), document.createTextNode('记录今天的心情')])));
+  if (day.feeling) main.append(renderSentence(date, day));
+  else if (isToday) {
+    const empty = el('section', { class: 'empty-sentence' }, renderMoodSentence(date, feeling));
+    empty.append(el('div', { class: 'empty-actions' }, el('button', { class: 'text-button', type: 'button', onClick: () => openWeatherSheet(date, false) }, [icon(weatherInfo(feeling)?.glyph || 'sun'), document.createTextNode('记录今天的心情')])));
     main.append(empty);
   } else main.append(el('p', { class: 'no-record', text: '这一天，留白。' }));
   if (day.note) main.append(el('p', { class: 'day-note', text: day.note }));
@@ -554,10 +539,10 @@ function openSheet({ title, className = '', render, onClose }) {
 }
 function openWeatherSheet(date, ending) {
   const selectedDay = onlineDay(state.days[date]);
-  const selected = ending ? selectedDay.ending : selectedDay.feeling;
+  const selected = ending ? selectedDay.ending : (selectedDay.feeling || suggestedFeeling(date));
   openSheet({ title: ending ? '一天结束时，是什么天气？' : '今天的心情，是什么天气？', className: 'weather-sheet', render(sheet) {
     const grid = el('div', { class: `weather-grid${selected ? ' has-selection' : ''}`, role: 'radiogroup', 'aria-label': '选择今天的心情' });
-    for (const weather of WEATHER) {
+    for (const weather of WEATHER_MOODS) {
       const option = el('button', { class: 'weather-option', type: 'button', role: 'radio', 'aria-checked': String(weather.id === selected) });
       const color = weather.id === 'sunny' ? 'linear-gradient(145deg,#ffd766,#ffae7a)' : swatch(weather.id);
       const sw = el('span', { class: 'weather-swatch', style: `background:${color}` });
@@ -736,6 +721,7 @@ async function switchJournalMode() {
     if (demo) url.searchParams.set('demo', '1'); else url.searchParams.delete('demo');
     url.searchParams.delete('view'); history.replaceState(null, '', url);
     renderMain(); window.scrollTo(0, 0);
+    if (!demo && !weatherLocation) void requestStartupWeatherLocation();
   } catch (error) { showToast(error.message); }
 }
 function openSettings() {

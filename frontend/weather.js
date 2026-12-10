@@ -1,27 +1,41 @@
+export const WEATHER_MOODS = [
+  { id: 'sunny', name: '晴天', meaning: '明朗、有劲', glyph: 'sun' },
+  { id: 'clear', name: '多云', meaning: '平稳、心里有底', glyph: 'clear' },
+  { id: 'cloudy', name: '阴天', meaning: '一般、还行', glyph: 'cloud' },
+  { id: 'hazy', name: '雾天', meaning: '迷糊、有点累', glyph: 'haze' },
+  { id: 'snowy', name: '雪天', meaning: '慢下来、不想动', glyph: 'snowflake' },
+  { id: 'rainy', name: '雨天', meaning: '低落、难过', glyph: 'umbrella' },
+  { id: 'stormy', name: '雷雨', meaning: '喘不过气', glyph: 'bolt' },
+];
+
+export function weatherInfo(id) { return WEATHER_MOODS.find(mood => mood.id === id); }
+
+// WMO weather codes map to the journal's seven moods, while retaining the actual condition name.
 const CONDITIONS = [
-  [[0], '晴天', 'sun'],
+  [[0], '晴天', 'sunny'],
   [[1, 2], '多云', 'clear'],
-  [[3], '阴天', 'cloud'],
-  [[45, 48], '雾', 'haze'],
-  [[51, 53, 55], '毛毛雨', 'umbrella'],
-  [[56, 57, 66, 67], '冻雨', 'umbrella'],
-  [[61], '小雨', 'umbrella'],
-  [[63], '中雨', 'umbrella'],
-  [[65], '大雨', 'umbrella'],
-  [[71], '小雪', 'snowflake'],
-  [[73], '中雪', 'snowflake'],
-  [[75], '大雪', 'snowflake'],
-  [[77], '雪粒', 'snowflake'],
-  [[80, 81, 82], '阵雨', 'umbrella'],
-  [[85, 86], '阵雪', 'snowflake'],
-  [[95, 97], '雷雨', 'bolt'],
-  [[96, 99], '雷雨伴冰雹', 'bolt'],
+  [[3], '阴天', 'cloudy'],
+  [[45, 48], '雾', 'hazy'],
+  [[51, 53, 55], '毛毛雨', 'rainy'],
+  [[56, 57, 66, 67], '冻雨', 'rainy'],
+  [[61], '小雨', 'rainy'],
+  [[63], '中雨', 'rainy'],
+  [[65], '大雨', 'rainy'],
+  [[71], '小雪', 'snowy'],
+  [[73], '中雪', 'snowy'],
+  [[75], '大雪', 'snowy'],
+  [[77], '雪粒', 'snowy'],
+  [[80, 81, 82], '阵雨', 'rainy'],
+  [[85, 86], '阵雪', 'snowy'],
+  [[95, 97], '雷雨', 'stormy'],
+  [[96, 99], '雷雨伴冰雹', 'stormy'],
 ];
 
 export function weatherCondition(code) {
   const match = CONDITIONS.find(([codes]) => codes.includes(code));
   if (!match) throw new Error('天气服务返回了未知天气代码');
-  return { name: match[1], glyph: match[2] };
+  const [, name, feeling] = match;
+  return { name, glyph: weatherInfo(feeling).glyph, feeling };
 }
 
 export function isWeatherLocation(value) {
