@@ -76,6 +76,19 @@ node --check frontend/weather.js
 node --test tests/weather.test.mjs
 ```
 
+## GitHub Actions
+
+推送到 `main`、提交 PR 或手动运行 [CI/CD](https://github.com/zxcodenb/day-to-day/actions) 时，会执行上述检查并打包同时支持 Apple Silicon 和 Intel 的 macOS DMG。可在运行详情的 Artifacts 中下载 `macos-universal-dmg`。
+
+推送 `vX.Y.Z` 标签时，通过检查后使用标签中的版本号打包，并将 DMG 上传到 [GitHub Releases](https://github.com/zxcodenb/day-to-day/releases)：
+
+```sh
+git tag v0.1.0
+git push origin v0.1.0
+```
+
+DMG 使用临时签名，未做 Apple 公证。这套流程不发布 iOS 版本。
+
 ## 当前范围
 
 小组件目前为应用内预览，尚未接入 iOS WidgetKit；未实现 iCloud 同步。提醒仅在应用进程运行期间触发。macOS 端已进行原生窗口检查；iOS 模拟器构建已通过，尚未完成模拟器或真机运行验收。部分交互与像素细节仍待进一步对照验收。
