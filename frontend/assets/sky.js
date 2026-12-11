@@ -150,11 +150,12 @@ const surfaces = new Set();
 let running = false;
 function loop(now) {
   running = false;
-  for (const s of surfaces) if (s.visible && !s.held && s.dirty(now)) s.draw(now);
-  if ([...surfaces].some((s) => s.visible && !s.held && s.wantsFrames(now))) {
-    running = true;
-    requestAnimationFrame(loop);
+  for (const s of surfaces) {
+    if (!s.visible || s.held) continue;
+    if (s.dirty(now)) s.draw(now);
+    if (s.wantsFrames(now)) running = true;
   }
+  if (running) requestAnimationFrame(loop);
 }
 export function wake() {
   if (!running) { running = true; requestAnimationFrame(loop); }
@@ -218,8 +219,11 @@ export class Sky extends Surface {
     this.leading = leading;
     this.trailing = trailing ?? leading;
     this.hour = hour;
-    this.lab = this.target();
-    this.from = this.lab;
+    this.lab = new Float32Array(36);
+    this.from = new Float32Array(36);
+    this.to = new Float32Array(36);
+    this.updateColors();
+    this.lab.set(this.to);
     this.fadeStart = -1;
     this.reach = reach;
     this.reachFrom = reach;
@@ -229,9 +233,13 @@ export class Sky extends Surface {
     this.alpha = 1;
     this.t0 = performance.now() - Math.random() * 20000;
   }
-  target() {
+  updateColors() {
     const tone = this.hour == null ? null : toneAt(this.hour);
-    return meshColors(this.leading, this.trailing).map((c) => toLab(tone ? toned(c, tone) : c));
+    let offset = 0;
+    for (const color of meshColors(this.leading, this.trailing)) {
+      this.to.set(toLab(tone ? toned(color, tone) : color), offset);
+      offset += 3;
+    }
   }
   set({ leading, trailing, reach, hour, alpha, instant } = {}) {
     let colours = false;
@@ -244,16 +252,19 @@ export class Sky extends Surface {
     }
     if (hour !== undefined && hour !== this.hour) { this.hour = hour; colours = true; }
     if (colours) {
-      this.from = this.lab;
-      this.to = this.target();
-      this.fadeStart = instant ? -1 : performance.now();
-      if (instant) this.lab = this.to;
+      this.from.set(this.lab);
+      this.updateColors();
+      this.fadeStart = performance.now();
     }
     if (reach !== undefined && reach !== this.reachTo) {
       this.reachFrom = this.reach;
       this.reachTo = reach;
-      this.reachStart = instant ? -1 : performance.now();
-      if (instant) this.reach = reach;
+      this.reachStart = performance.now();
+    }
+    if (instant) {
+      this.lab.set(this.to);
+      this.reach = this.reachTo;
+      this.fadeStart = this.reachStart = -1;
     }
     if (alpha !== undefined) this.alpha = alpha;
     this.force = true;
@@ -269,7 +280,7 @@ export class Sky extends Surface {
     if (this.fadeStart >= 0) {
       const t = Math.min(1, (now - this.fadeStart) / 600);
       const e = ease(t);
-      this.lab = this.from.map((c, i) => c.map((v, k) => v + (this.to[i][k] - v) * e));
+      for (let i = 0; i < this.lab.length; i++) this.lab[i] = this.from[i] + (this.to[i] - this.from[i]) * e;
       if (t >= 1) this.fadeStart = -1;
     }
     if (this.reachStart >= 0) {
@@ -284,7 +295,7 @@ export class Sky extends Surface {
     gl.uniform1f(u.reach, this.reach);
     gl.uniform1f(u.grain, this.grain);
     gl.uniform1f(u.alpha, this.alpha);
-    gl.uniform3fv(u.lab, this.lab.flat());
+    gl.uniform3fv(u.lab, this.lab);
     this.render();
   }
 }

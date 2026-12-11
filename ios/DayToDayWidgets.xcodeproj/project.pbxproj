@@ -1,0 +1,33 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {};
+	objectVersion = 56;
+	objects = {
+		100000000000000000000001 = {isa = PBXProject; buildConfigurationList = 100000000000000000000002; compatibilityVersion = "Xcode 14.0"; developmentRegion = "zh-Hans"; knownRegions = ("zh-Hans", en, Base); mainGroup = 100000000000000000000003; productRefGroup = 100000000000000000000005; projectDirPath = ""; projectRoot = ""; targets = (10000000000000000000000B); };
+		100000000000000000000002 = {isa = XCConfigurationList; buildConfigurations = (100000000000000000000013, 100000000000000000000014); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release; };
+		100000000000000000000003 = {isa = PBXGroup; children = (100000000000000000000004, 100000000000000000000015, 100000000000000000000005); sourceTree = "<group>"; };
+		100000000000000000000004 = {isa = PBXGroup; children = (100000000000000000000007, 100000000000000000000008, 100000000000000000000009, 10000000000000000000000A); path = DayToDayWidgets; sourceTree = "<group>"; };
+		100000000000000000000005 = {isa = PBXGroup; children = (100000000000000000000006); name = Products; sourceTree = "<group>"; };
+		100000000000000000000006 = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = DayToDayWidgets.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		100000000000000000000007 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TodayWidget.swift; sourceTree = "<group>"; };
+		100000000000000000000008 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WidgetStore.swift; sourceTree = "<group>"; };
+		100000000000000000000009 = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+		10000000000000000000000A = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = DayToDayWidgets.entitlements; sourceTree = "<group>"; };
+		10000000000000000000000B = {isa = PBXNativeTarget; buildConfigurationList = 10000000000000000000000C; buildPhases = (10000000000000000000000D, 100000000000000000000016); buildRules = (); dependencies = (); name = DayToDayWidgets; productName = DayToDayWidgets; productReference = 100000000000000000000006; productType = "com.apple.product-type.app-extension"; };
+		10000000000000000000000C = {isa = XCConfigurationList; buildConfigurations = (100000000000000000000011, 100000000000000000000012); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release; };
+		10000000000000000000000D = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (10000000000000000000000E, 10000000000000000000000F); runOnlyForDeploymentPostprocessing = 0; };
+		10000000000000000000000E = {isa = PBXBuildFile; fileRef = 100000000000000000000007; };
+		10000000000000000000000F = {isa = PBXBuildFile; fileRef = 100000000000000000000008; };
+		100000000000000000000010 = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = DayToDayWidgets.xcconfig; sourceTree = "<group>"; };
+		100000000000000000000011 = {isa = XCBuildConfiguration; baseConfigurationReference = 100000000000000000000010; buildSettings = {SWIFT_OPTIMIZATION_LEVEL = "-Onone"; }; name = Debug; };
+		100000000000000000000012 = {isa = XCBuildConfiguration; baseConfigurationReference = 100000000000000000000010; buildSettings = {SWIFT_OPTIMIZATION_LEVEL = "-O"; }; name = Release; };
+		100000000000000000000013 = {isa = XCBuildConfiguration; buildSettings = {}; name = Debug; };
+		100000000000000000000014 = {isa = XCBuildConfiguration; buildSettings = {}; name = Release; };
+		100000000000000000000015 = {isa = PBXGroup; children = (100000000000000000000010, 100000000000000000000017); name = Build; sourceTree = "<group>"; };
+		100000000000000000000016 = {isa = PBXFrameworksBuildPhase; buildActionMask = 2147483647; files = (100000000000000000000018); runOnlyForDeploymentPostprocessing = 0; };
+		100000000000000000000017 = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; path = System/Library/Frameworks/AppIntents.framework; sourceTree = SDKROOT; };
+		100000000000000000000018 = {isa = PBXBuildFile; fileRef = 100000000000000000000017; };
+	};
+	rootObject = 100000000000000000000001;
+}

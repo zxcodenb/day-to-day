@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"daytoday/internal/journal"
@@ -17,9 +18,20 @@ import (
 // Journal exposes the local journal to the MyGo page. The screenshot demo has
 // its own memory store and never writes to the user's journal.
 type Journal struct {
-	mu   sync.Mutex
-	user *journal.Store
-	demo *journal.Store
+	mu         sync.Mutex
+	user       *journal.Store
+	demo       *journal.Store
+	settingsMu sync.Mutex
+	effectsMu  sync.Mutex
+
+	lockEnabled    atomic.Bool
+	inBackground   atomic.Bool
+	needsVisit     atomic.Bool
+	nativeWork     chan struct{}
+	cloudWork      chan struct{}
+	cloudState     atomic.Pointer[string]
+	supporter      atomic.Pointer[supporterStatus]
+	journalChanged func()
 }
 
 func (j *Journal) store(demo bool) (*journal.Store, error) {
@@ -34,24 +46,66 @@ func (j *Journal) store(demo bool) (*journal.Store, error) {
 		return j.demo, nil
 	}
 	if j.user == nil {
-		dir, err := mygo.App.Path(mygo.PathUserData)
+		s, err := openUserJournal()
 		if err != nil {
 			return nil, err
 		}
-		j.user, err = journal.Open(filepath.Join(dir, "journal.json"), nil, false)
-		if err != nil {
-			return nil, err
+		j.lockEnabled.Store(s.Preferences().BiometricLock)
+		if isIOS {
+			if err := j.setNativeLock(j.lockEnabled.Load()); err != nil {
+				return nil, err
+			}
 		}
+		j.user = s
 	}
 	return j.user, nil
 }
 
 func (j *Journal) Load(demo bool) (journal.Snapshot, error) {
-	s, err := j.store(demo)
+	s, err := j.openForUser(demo)
 	if err != nil {
 		return journal.Snapshot{}, err
 	}
-	return s.Snapshot(), nil
+	if isIOS && !demo && j.needsVisit.Swap(false) {
+		if err := s.RecordVisit(time.Now()); err != nil {
+			j.needsVisit.Store(true)
+			return journal.Snapshot{}, err
+		}
+		j.reconcileDevice(s, true)
+		j.scheduleCloudWork()
+	}
+	return s.Reload()
+}
+
+func (j *Journal) openForUser(demo bool) (*journal.Store, error) {
+	s, err := j.store(demo)
+	if err != nil || !isIOS || demo || !j.lockEnabled.Load() {
+		return s, err
+	}
+	if j.inBackground.Load() {
+		return nil, errJournalLocked
+	}
+	state, err := readDeviceStatus(context.Background())
+	if err != nil {
+		return nil, err
+	}
+	if !state.Unlocked {
+		return nil, errJournalLocked
+	}
+	return s, nil
+}
+
+func (j *Journal) change(demo bool, fn func(*journal.Store) (journal.Snapshot, error)) (journal.Snapshot, error) {
+	s, err := j.openForUser(demo)
+	if err != nil {
+		return journal.Snapshot{}, err
+	}
+	next, err := fn(s)
+	if err == nil && !demo && isIOS {
+		j.reconcileDevice(s, true)
+		j.scheduleCloudWork()
+	}
+	return next, err
 }
 
 type WeatherCoordinates struct {
@@ -64,64 +118,79 @@ func (j *Journal) CurrentWeatherLocation(ctx context.Context) (WeatherCoordinate
 }
 
 func (j *Journal) SetFeeling(demo bool, date string, feeling journal.Feeling, ending bool) (journal.Snapshot, error) {
-	s, err := j.store(demo)
-	if err != nil {
-		return journal.Snapshot{}, err
-	}
-	return s.SetFeeling(date, feeling, ending)
+	return j.change(demo, func(s *journal.Store) (journal.Snapshot, error) { return s.SetFeeling(date, feeling, ending) })
 }
 
 func (j *Journal) SaveItem(demo bool, date string, input journal.ItemInput) (journal.Snapshot, error) {
-	s, err := j.store(demo)
-	if err != nil {
-		return journal.Snapshot{}, err
-	}
-	return s.SaveItem(date, input)
+	return j.change(demo, func(s *journal.Store) (journal.Snapshot, error) { return s.SaveItem(date, input) })
 }
 
 func (j *Journal) ToggleItem(demo bool, date, id string) (journal.Snapshot, error) {
-	s, err := j.store(demo)
-	if err != nil {
-		return journal.Snapshot{}, err
-	}
-	return s.ToggleItem(date, id)
+	return j.change(demo, func(s *journal.Store) (journal.Snapshot, error) { return s.ToggleItem(date, id) })
 }
 
 func (j *Journal) DeleteItem(demo bool, date, id string) (journal.Snapshot, error) {
-	s, err := j.store(demo)
-	if err != nil {
-		return journal.Snapshot{}, err
-	}
-	return s.DeleteItem(date, id)
+	return j.change(demo, func(s *journal.Store) (journal.Snapshot, error) { return s.DeleteItem(date, id) })
 }
 
 func (j *Journal) SaveNote(demo bool, date, note string) (journal.Snapshot, error) {
-	s, err := j.store(demo)
-	if err != nil {
-		return journal.Snapshot{}, err
-	}
-	return s.SaveNote(date, note)
+	return j.change(demo, func(s *journal.Store) (journal.Snapshot, error) { return s.SaveNote(date, note) })
 }
 
 func (j *Journal) AddReflection(demo bool, date, text string) (journal.Snapshot, error) {
-	s, err := j.store(demo)
-	if err != nil {
-		return journal.Snapshot{}, err
-	}
-	return s.AddReflection(date, text)
+	return j.change(demo, func(s *journal.Store) (journal.Snapshot, error) { return s.AddReflection(date, text) })
+}
+
+func (j *Journal) DeleteDay(demo bool, date string) (journal.Snapshot, error) {
+	return j.change(demo, func(s *journal.Store) (journal.Snapshot, error) { return s.DeleteDay(date) })
+}
+
+func (j *Journal) DeleteAll(demo bool) (journal.Snapshot, error) {
+	return j.change(demo, (*journal.Store).DeleteAll)
 }
 
 func (j *Journal) SaveSettings(demo bool, settings journal.Settings) (journal.Snapshot, error) {
-	s, err := j.store(demo)
+	j.settingsMu.Lock()
+	defer j.settingsMu.Unlock()
+	s, err := j.openForUser(demo)
 	if err != nil {
 		return journal.Snapshot{}, err
 	}
-	return s.SaveSettings(settings)
+	if !isIOS || demo {
+		settings.BiometricLock = false
+		return s.SaveSettings(settings)
+	}
+	previous := s.Preferences()
+	changed := settings.BiometricLock != previous.BiometricLock
+	if changed && settings.BiometricLock {
+		if err := j.Unlock(context.Background()); err != nil {
+			return journal.Snapshot{}, err
+		}
+	}
+	next, err := s.SaveSettings(settings)
+	if err != nil {
+		return journal.Snapshot{}, err
+	}
+	if changed {
+		j.lockEnabled.Store(next.Settings.BiometricLock)
+		if err := j.setNativeLock(next.Settings.BiometricLock); err != nil {
+			log.Printf("更新隐私遮盖失败：%v", err)
+		}
+	}
+	if next.Settings.CloudSync != previous.CloudSync {
+		j.cloudState.Store(nil)
+	}
+	j.reconcileDevice(s, true)
+	j.scheduleCloudWork()
+	return next, nil
 }
 
 // RequestNotificationPermission asks through the system notification service.
 // Showing this confirmation is triggered only by the user's settings switch.
 func (j *Journal) RequestNotificationPermission(ctx context.Context) error {
+	if isIOS {
+		return nativeNotificationPermission(ctx)
+	}
 	if !mygo.NotificationsSupported() {
 		return errors.New("当前系统不支持通知")
 	}
@@ -132,7 +201,7 @@ func (j *Journal) RequestNotificationPermission(ctx context.Context) error {
 
 // Export writes a journal copy using the operating system's save dialog.
 func (j *Journal) Export(ctx context.Context, demo bool, format string) (string, error) {
-	s, err := j.store(demo)
+	s, err := j.openForUser(demo)
 	if err != nil {
 		return "", err
 	}
@@ -140,9 +209,22 @@ func (j *Journal) Export(ctx context.Context, demo bool, format string) (string,
 	if err != nil {
 		return "", err
 	}
+	name := fmt.Sprintf("day-to-day-%s.%s", time.Now().Format(time.DateOnly), format)
+	if isIOS {
+		dir, err := os.MkdirTemp("", "daytoday-export-*")
+		if err != nil {
+			return "", err
+		}
+		defer os.RemoveAll(dir)
+		file := filepath.Join(dir, name)
+		if err := os.WriteFile(file, []byte(content), 0600); err != nil {
+			return "", err
+		}
+		return mygo.Dialog.SaveCopy(file, name)
+	}
 	path, err := mygo.Dialog.Save(mygo.SaveDialogOptions{
 		Parent: mygo.CallerWindow(ctx), Title: "导出日记",
-		DefaultPath: fmt.Sprintf("day-to-day-%s.%s", time.Now().Format(time.DateOnly), format),
+		DefaultPath: name,
 		Filters:     []mygo.FileFilter{{Name: "Day to Day", Extensions: []string{format}}},
 	})
 	if err != nil || path == "" {
@@ -154,7 +236,7 @@ func (j *Journal) Export(ctx context.Context, demo bool, format string) (string,
 	return path, nil
 }
 
-func (j *Journal) reminders() {
+func (j *Journal) desktopReminders() {
 	ticker := time.NewTicker(20 * time.Second)
 	defer ticker.Stop()
 	for now := range ticker.C {

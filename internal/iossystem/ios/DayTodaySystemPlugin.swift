@@ -1,0 +1,102 @@
+import AVFoundation
+import UIKit
+import WidgetKit
+
+final class DayTodaySystemPlugin: MyGoPlugin {
+    private let gate = MainActor.assumeIsolated {
+        DayTodayJournalGate(active: UIApplication.shared.applicationState == .active)
+    }
+    private let dictation = MainActor.assumeIsolated { DayTodayDictation(audio: .sharedInstance()) }
+    private let reminders = MainActor.assumeIsolated { DayTodayReminders() }
+    private let supporter = MainActor.assumeIsolated { DayTodaySupporter() }
+    private lazy var cloud = DayTodayCloud()
+
+    func call(_ method: String, _ args: [String: Any], _ reply: @escaping PluginReply) {
+        // MyGo calls the plugin on the main thread.
+        MainActor.assumeIsolated { dispatch(method, args, reply) }
+    }
+
+    @MainActor private func dispatch(_ method: String, _ args: [String: Any], _ reply: @escaping PluginReply) {
+        switch method {
+        case "container":
+            let group = (Bundle.main.object(forInfoDictionaryKey: "DayTodayAppGroup") as? String) ?? "group.com.local.daytoday"
+            guard let url = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: group) else {
+                return reply(.failure(PluginFailure("ContainerUnavailable", "无法打开日记共享容器。")))
+            }
+            reply(.success(url.path))
+        case "reloadWidgets":
+            WidgetCenter.shared.reloadAllTimelines()
+            reply(.success(nil))
+        case "status":
+            let version = (Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String) ?? ""
+            reply(.success(["speech": dictation.available, "unlocked": gate.unlocked, "version": version]))
+        case "authenticate":
+            let reason = args["reason"] as? String
+            perform(reply) { await self.gate.authenticate(reason: reason) }
+        case "setLockEnabled":
+            guard let enabled = args["enabled"] as? Bool else {
+                return reply(.failure(PluginFailure("InvalidArguments", "enabled")))
+            }
+            gate.setEnabled(enabled)
+            reply(.success(nil))
+        case "showJournalGate":
+            gate.showJournalGate()
+            reply(.success(nil))
+        case "setStatusBackdrop":
+            guard let dim = args["dim"] as? Bool else {
+                return reply(.failure(PluginFailure("InvalidArguments", "dim")))
+            }
+            gate.setStatusBackdrop(dim)
+            reply(.success(nil))
+        case "startDictation":
+            perform(reply) {
+                await self.dictation.start()
+                return self.dictation.status
+            }
+        case "dictationStatus":
+            reply(.success(dictation.status))
+        case "finishDictation":
+            perform(reply) { await self.dictation.finish() }
+        case "cancelDictation":
+            dictation.cancel()
+            reply(.success(nil))
+        case "notificationPermission":
+            perform(reply) { try await self.reminders.requestPermission() }
+        case "scheduleNotifications":
+            perform(reply) {
+                try await self.reminders.schedule(Self.array("requests", in: args))
+                return nil
+            }
+        case "cloudAccount":
+            perform(reply) { await self.cloud.account() }
+        case "syncCloud":
+            perform(reply) { try await self.cloud.sync(Self.array("records", in: args)) }
+        case "supporter":
+            perform(reply) { await self.supporter.status() }
+        case "buySupporter":
+            perform(reply) { try await self.supporter.buy() }
+        case "restoreSupporter":
+            perform(reply) { try await self.supporter.restore() }
+        default:
+            reply(.failure(PluginFailure("NoMethod", method)))
+        }
+    }
+
+    private static func array(_ key: String, in args: [String: Any]) throws -> [[String: Any]] {
+        if args[key] is NSNull { return [] } // Go nil slices use JSON null.
+        guard let array = args[key] as? [[String: Any]] else { throw PluginFailure("InvalidArguments", key) }
+        return array
+    }
+
+    @MainActor private func perform(_ reply: @escaping PluginReply, _ operation: @escaping @MainActor () async throws -> Any?) {
+        Task {
+            do {
+                reply(.success(try await operation()))
+            } catch let failure as PluginFailure {
+                reply(.failure(failure))
+            } catch {
+                reply(.failure(PluginFailure("Failed", error.localizedDescription)))
+            }
+        }
+    }
+}

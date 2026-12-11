@@ -1,0 +1,25 @@
+#!/bin/sh
+set -eu
+cd "$(dirname "$0")/.."
+root=$PWD
+mode=${1:-simulator}
+case "$mode" in
+    simulator) sdk=iphonesimulator; destination='generic/platform=iOS Simulator'; platform=ios/simulator ;;
+    device) sdk=iphoneos; destination='generic/platform=iOS'; platform=ios ;;
+    *) printf '%s\n' '用法：sh scripts/build-ios.sh [simulator|device]' >&2; exit 2 ;;
+esac
+if [ "$(uname -s)" != Darwin ] || ! xcrun --sdk "$sdk" --show-sdk-path >/dev/null 2>&1; then
+    printf '%s\n' 'iOS 构建需要 macOS 上的 Xcode 和 iOS SDK。构建出的模拟器 .app 可在 x86Sim 安装。' >&2
+    exit 1
+fi
+version=$(plutil -extract version raw -o - mygo.json)
+build_number=$(plutil -extract ios.buildNumber raw -o - mygo.json 2>/dev/null || printf '%s' "$version")
+identifier=$(plutil -extract identifier raw -o - mygo.json)
+xcodebuild -project ios/DayToDayWidgets.xcodeproj -scheme DayToDayWidgets \
+    -configuration Release -sdk "$sdk" -destination "$destination" \
+    -derivedDataPath "$root/build/widget-$sdk" \
+    "CONFIGURATION_BUILD_DIR=$root/build/ios-widget" \
+    "MARKETING_VERSION=$version" "CURRENT_PROJECT_VERSION=$build_number" \
+    "PRODUCT_BUNDLE_IDENTIFIER=$identifier.widgets" \
+    CODE_SIGNING_ALLOWED=NO build
+exec go tool mygo build -platform "$platform" -o build/mobile

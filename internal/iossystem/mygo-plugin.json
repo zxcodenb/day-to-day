@@ -1,0 +1,20 @@
+{
+  "mobile": {
+    "id": "daytoday_system",
+    "ios": {
+      "sources": ["ios/*.swift"],
+      "class": "DayTodaySystemPlugin",
+      "frameworks": ["AVFoundation", "CloudKit", "CryptoKit", "LocalAuthentication", "Speech", "StoreKit", "UserNotifications", "WidgetKit"],
+      "infoPlist": {
+        "NSFaceIDUsageDescription": "使用面容 ID 解锁你的日记。",
+        "NSMicrophoneUsageDescription": "按住加号时使用麦克风听写，不保存录音。",
+        "NSSpeechRecognitionUsageDescription": "在这台设备上把你说的话转成文字。"
+      },
+      "entitlements": {
+        "com.apple.security.application-groups": ["group.com.local.daytoday"],
+        "com.apple.developer.icloud-container-identifiers": ["iCloud.com.local.daytoday"],
+        "com.apple.developer.icloud-services": ["CloudKit"]
+      }
+    }
+  }
+}

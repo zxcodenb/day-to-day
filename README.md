@@ -6,10 +6,11 @@
 
 - 用七种天气记录当天心情，支持一天结束时的心情变化与渐变背景。
 - 在连续的句子中添加待办与「别忘了」，支持贴纸、时间、完成状态、编辑和删除。
-- 按月浏览心情日历，查看往日记录并追加回顾。
-- 记录随笔，调整字号与动画，导出 JSON 或 Markdown。
-- 搜索城市或通过设备定位识别所在城市，通过 Open-Meteo 查看实际天气。今天未记录心情时，首页默认显示当地天气对应的心情、图标和背景；手动选择后才写入日记。
-- 提供与截图对应的示例日记，以及应用内的小组件预览。
+- 按月浏览心情日历。昨天仍可改错字或标记做完；更早的记录只能追加带日期的回顾，或删除整天。
+- 记录结束天气和随笔；调整新一天与晚上的起点、字号及动画；按天导出 Markdown 或导出完整 JSON。
+- 可选用城市搜索或设备定位查询 Open-Meteo 天气。当地天气只作为心情建议，仍由你选择并写入。
+- iOS 提供主屏幕小组件（可直接标为做完）、系统本地通知、设备身份验证和长按 `+` 的设备端语音识别。
+- iOS 可在设置中使用自己的 iCloud 同步日记；也可关闭同步，只在本机保存。示例日记不会同步，不会替换自己的记录。
 
 ## 运行
 
@@ -38,11 +39,13 @@ go tool mygo build
 
 产物位于 `build/`。macOS 默认生成 `.app` 和 `.dmg`，默认采用临时签名。
 
-iOS 模拟器构建需要 Xcode：
+iOS 使用 Xcode 构建 WidgetKit 扩展，再由 MyGo 打包主应用：
 
 ```sh
-go tool mygo build -platform ios/simulator -o build/mobile
+sh scripts/build-ios.sh simulator
 ```
+
+产物为 `build/mobile/ios-simulator/Day to Day.app`。用于 x86Sim 安装时，请在 Apple Silicon Mac 上构建，或下载 CI 的 `ios-simulator-app` 产物。签名的设备构建使用 `sh scripts/build-ios.sh device`。
 
 其他平台的依赖、签名和构建参数见 [MyGo 文档](https://mygo.run/zh/docs)。
 
@@ -57,13 +60,13 @@ go tool mygo build -platform ios/simulator -o build/mobile
 | `⌘/Ctrl + ,` | 打开设置 |
 | `Esc` | 关闭弹层 |
 
-日记以 JSON 文件保存在 MyGo 的用户数据目录。macOS 路径为 `~/Library/Application Support/Day to Day/journal.json`。可通过 `DAYTODAY_DATA_DIR` 环境变量指定其他目录：
+日记以 JSON 文件保存在设备上。iOS 的 App 与小组件共用应用组中的 `journal.json`。macOS 路径为 `~/Library/Application Support/Day to Day/journal.json`；可通过 `DAYTODAY_DATA_DIR` 在桌面上指定其他目录：
 
 ```sh
 DAYTODAY_DATA_DIR=/tmp/daytoday-data go run .
 ```
 
-每天以本地时间凌晨 04:00 为分界。今天可以新增内容；昨天可以修正已有事项和随笔；更早的记录封存，允许追加回顾。浏览器运行时使用浏览器本地存储，与原生应用数据相互独立。
+默认每天以本地时间凌晨 04:00 为分界，可在「设置 → 时间」修改。只有今天可以新增事项或选择天气，昨天仍能更正文字或标记做完；更早的记录可以追加回顾。可在「写下的日子」中导出或删除全部记录。浏览器运行时使用浏览器本地存储，与原生应用数据相互独立。
 
 ## 检查
 
@@ -87,11 +90,14 @@ git tag v0.1.0
 git push origin v0.1.0
 ```
 
-DMG 使用临时签名，未做 Apple 公证。这套流程不发布 iOS 版本。
+DMG 使用临时签名，未做 Apple 公证。CI 另行提供 ARM64 iOS 模拟器应用，不发布 iOS 设备版本。
 
-## 当前范围
+## iOS 系统能力
 
-小组件目前为应用内预览，尚未接入 iOS WidgetKit；未实现 iCloud 同步。提醒仅在应用进程运行期间触发。macOS 端已进行原生窗口检查；iOS 模拟器构建已通过，尚未完成模拟器或真机运行验收。部分交互与像素细节仍待进一步对照验收。
+- 主应用和扩展的签名须包含同一应用组 `group.com.local.daytoday`。使用设备构建时，分别为 `com.local.daytoday` 和 `com.local.daytoday.widgets` 安装匹配的描述文件。
+- iCloud 同步使用 Apple 的私有 CloudKit 数据库，须为主应用配置 `iCloud.com.local.daytoday` 并登录自己的 Apple 账户。账号不可用时仍可使用本地日记。
+- 设备端语音识别需要相应语言的 Apple 离线语音模型，以及麦克风和语音识别权限。App 不保存录音。
+- 支持包使用 StoreKit 商品 `com.local.daytoday.supporter`。需要在相应的 App Store Connect 环境配置该非消耗型商品；没有可用商品时不显示价格或假装购买成功。
 
 ## 目录
 

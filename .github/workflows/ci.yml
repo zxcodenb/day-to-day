@@ -3,7 +3,7 @@ name: CI/CD
 on:
   pull_request:
   push:
-    branches: [main]
+    branches: [main, 'qa/ios-parity-*']
     tags: ['v[0-9]+.[0-9]+.[0-9]+']
   workflow_dispatch:
 
@@ -17,6 +17,7 @@ concurrency:
 jobs:
   build:
     name: Test and package macOS
+    if: ${{ !startsWith(github.ref, 'refs/heads/qa/ios-parity-') }}
     runs-on: macos-15
     timeout-minutes: 20
     steps:
@@ -53,6 +54,28 @@ jobs:
           name: macos-universal-dmg
           path: build/ci/darwin-universal/*.dmg
           if-no-files-found: error
+          retention-days: 14
+
+  build-ios-simulator:
+    name: Package ARM64 iOS Simulator app
+    runs-on: macos-15
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+      - name: Package simulator app and widgets
+        run: |
+          test "$(uname -m)" = arm64
+          sh scripts/build-ios.sh simulator
+          ditto -c -k --keepParent 'build/mobile/ios-simulator/Day to Day.app' "$RUNNER_TEMP/day-to-day-ios-simulator.zip"
+      - uses: actions/upload-artifact@cf430e030edbb5b0ab643e8b6fd33ac0654d9 # v8.0.2
+        with:
+          name: ios-simulator-app
+          path: ${{ runner.temp }}/day-to-day-ios-simulator.zip
           retention-days: 14
 
   release:

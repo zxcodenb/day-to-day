@@ -37,7 +37,7 @@ type Item struct {
 	Done       bool   `json:"done"`
 	Time       string `json:"time"`
 	Reminder   bool   `json:"reminder"`
-	RemindedAt string `json:"remindedAt"`
+	RemindedAt string `json:"remindedAt,omitempty"`
 }
 
 type Reflection struct {
@@ -61,6 +61,10 @@ type Settings struct {
 	TextSize      string `json:"textSize"`
 	ReducedMotion bool   `json:"reducedMotion"`
 	Notifications bool   `json:"notifications"`
+	DayStart      string `json:"dayStart"`
+	EveningStart  string `json:"eveningStart"`
+	CloudSync     bool   `json:"cloudSync"`
+	BiometricLock bool   `json:"biometricLock"`
 }
 
 type State struct {
@@ -73,6 +77,8 @@ type Snapshot struct {
 	State
 	Today     string `json:"today"`
 	Yesterday string `json:"yesterday"`
+	LocalTime string `json:"localTime"`
+	Evening   bool   `json:"evening"`
 	Demo      bool   `json:"demo"`
 }
 
@@ -85,24 +91,10 @@ type ItemInput struct {
 	Reminder bool   `json:"reminder"`
 }
 
-// LogicalDate rolls the journal over at 04:00 in the user's local time.
-// Move the calendar date, not 24 elapsed hours: DST days can be 23 or 25 hours.
-func LogicalDate(now time.Time) string {
-	if now.Hour() < 4 {
-		now = now.AddDate(0, 0, -1)
-	}
-	return now.Format(time.DateOnly)
-}
-
-func PreviousDate(date string) string {
-	t, _ := time.Parse(time.DateOnly, date)
-	return t.AddDate(0, 0, -1).Format(time.DateOnly)
-}
-
 func DefaultState() State {
 	return State{
 		Version: 1, Days: map[string]*Day{},
-		Settings: Settings{TextSize: "standard"},
+		Settings: Settings{TextSize: "standard", DayStart: defaultDayStart, EveningStart: defaultEveningStart, CloudSync: true},
 	}
 }
 
@@ -115,6 +107,14 @@ func validDate(date string) error {
 }
 
 func newDay(date string, now time.Time) *Day {
-	stamp := now.Format(time.RFC3339)
+	stamp := now.Format(time.RFC3339Nano)
 	return &Day{Date: date, Items: []Item{}, Reflections: []Reflection{}, CreatedAt: stamp, UpdatedAt: stamp}
+}
+
+func stampDay(day *Day, now time.Time) {
+	previous, _ := time.Parse(time.RFC3339, day.UpdatedAt)
+	if !now.After(previous) {
+		now = previous.Add(time.Nanosecond).In(now.Location())
+	}
+	day.UpdatedAt = now.Format(time.RFC3339Nano)
 }

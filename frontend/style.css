@@ -34,7 +34,7 @@ svg { display: inline-block; fill: none; vertical-align: middle; flex-shrink: 0;
 .window-drag { height: 32px; --app-region: drag; }
 body.mobile .window-drag { height: 0; }
 .sky, .sky-fallback { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: -1; }
-.sky-fallback { background: linear-gradient(to top, transparent, var(--paper) 35%), linear-gradient(110deg, #ff9e6e, #ffe596 53%, #ffc94d); }
+.sky-fallback { background: linear-gradient(var(--paper) var(--sky-top, 72%), transparent), var(--sky-paint, linear-gradient(110deg, #ff9e6e, #ffe596 53%, #ffc94d)); }
 .sky { z-index: 0; }
 .sky-fallback[hidden] + * { position: relative; }
 .toolbar { position: relative; display: flex; align-items: center; justify-content: space-between; height: 73px; padding: 9px 23px 0; z-index: 2; }
@@ -90,7 +90,7 @@ body.mobile .window-drag { height: 0; }
 .weather-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 22px 14px; }
 .weather-option { display: flex; align-items: center; gap: 13px; min-width: 0; text-align: left; border-radius: 17px; }
 .weather-swatch { display: inline-flex; align-items: center; justify-content: center; width: 47px; height: 47px; flex-shrink: 0; border-radius: 15px; position: relative; }
-.weather-swatch .gly { width: 25px; height: 25px; }
+.weather-swatch .gly { width: 22px; height: 22px; }
 .weather-option[aria-checked="true"] .weather-swatch::before { content: ""; position: absolute; inset: -5px; border: 2px solid var(--ink); border-radius: 20px; }
 .weather-word { display: block; font-size: 18px; line-height: 1.35; font-weight: 650; white-space: nowrap; }
 .weather-meaning { display: block; font-size: 12px; line-height: 1.5; margin-top: 4px; font-weight: 500; white-space: nowrap; }
@@ -99,7 +99,7 @@ body.mobile .window-drag { height: 0; }
 .sheet.form-sheet h2 { margin-right: 25px; }
 .segmented { display: flex; background: var(--pill); border-radius: 13px; padding: 4px; margin: 0 0 22px; }
 .segmented button { flex: 1; border-radius: 10px; font-size: 14px; font-weight: 600; padding: 9px 8px; }
-.segmented button.selected { background: var(--paper); box-shadow: 0 1px 4px rgb(31 27 22 / .09); }
+.segmented button[aria-pressed="true"] { background: var(--paper); box-shadow: 0 1px 4px rgb(31 27 22 / .09); }
 .item-editor { display: flex; align-items: flex-start; gap: 13px; margin: 0 0 20px; }
 .sticker-current { width: 47px; height: 50px; flex-shrink: 0; display: grid; place-items: center; background: var(--pill); border-radius: 13px; }
 .sticker-current .stk { font-size: 29px; }
@@ -192,16 +192,25 @@ body.reduced-motion *, body.reduced-motion *::before, body.reduced-motion *::aft
 .past-actions { display: flex; gap: 12px; }
 body.desktop .window-drag { height: 32px; }
 body.browser .window-drag, body.mobile .window-drag { height: 0; }
-body.browser .toolbar, body.mobile .toolbar { height: 56px; padding-top: 2px; margin-top: 17px; }
-body.desktop .toolbar { height: 56px; padding-top: 2px; margin-top: 17px; }
+body.browser .toolbar, body.mobile .toolbar, body.desktop .toolbar { height: 56px; padding-top: 2px; margin-top: 17px; }
+body.mobile[data-platform="ios"] .toolbar { height: 44px; padding-top: 0; margin-top: 0; }
 #main { padding-top: 14px; }
+body.mobile[data-platform="ios"] #main:not(.calendar-view) { padding-top: 16px; }
 .sentence { line-height: 1.57; font-size: var(--sentence-size); font-weight: 700; letter-spacing: -.6px; }
 :root { --sentence-size: 30px; }
 .sentence .lead { white-space: normal; }
 .task { font: inherit; line-height: inherit; letter-spacing: inherit; }
 .task .item-time { white-space: nowrap; }
 .task.is-done .item-time { color: var(--lead); text-decoration: line-through; }
+.task.is-popping.is-done .item-text {
+  text-decoration-color: transparent;
+  background: linear-gradient(#75716a, #75716a) left center / 100% 2px no-repeat;
+  animation: mark-ink .34s var(--ease);
+}
+@keyframes mark-ink { from { background-size: 0 2px; } }
 .date-label { font-size: 14px; margin-bottom: 15px; }
+.journal-meta { margin: 20px 0 0; font-size: 12px; line-height: 1.5; font-weight: 500; color: var(--meta); }
+.press-add { touch-action: none; }
 .bottom-actions { bottom: max(32px, env(safe-area-inset-bottom, 0px)); }
 .sheet.weather-sheet { min-height: 412px; padding-top: 31px; padding-bottom: 60px; }
 .weather-sheet .sheet-close { width: 42px; height: 18px; top: 0; left: calc(50% - 21px); right: auto; background: transparent; }
@@ -210,11 +219,9 @@ body.desktop .toolbar { height: 56px; padding-top: 2px; margin-top: 17px; }
 .field-row[role="switch"] { width: 100%; text-align: left; }
 [role="switch"][aria-checked="true"] > .switch { background: var(--ink); }
 [role="switch"][aria-checked="true"] > .switch::after { transform: translateX(17px); }
-.showing-calendar .toolbar { position: absolute; right: 10px; top: env(safe-area-inset-top, 0px); height: 32px; margin: 0; padding: 0; z-index: 5; gap: 10px; }
+.showing-calendar .toolbar { display: none; }
 .showing-calendar #main { padding-top: 0; }
-.showing-calendar #settings-toggle { display: none; }
-.showing-calendar .toolbar .gly { width: 17px; height: 17px; }
-.weekdays { padding: 0 0 12px; margin: 0 0 115px; height: 34px; align-items: start; background: transparent; position: relative; }
+.weekdays { padding: 8px 0 4px; margin: 0 0 115px; height: 34px; align-items: start; background: transparent; position: relative; }
 .month h2 { margin-bottom: 7px; }
 .month { margin-bottom: 40px; }
 .settings-action .month-summary { margin-bottom: 0; }
@@ -246,4 +253,17 @@ body.desktop .toolbar { height: 56px; padding-top: 2px; margin-top: 17px; }
   .widget-small + .widget-caption { width: 196px; }
   .widget-sentence { font-size: 25px; }
 }
-.task-head, .phrase-tail, .sentence .phrase-label { white-space: nowrap; }
+.task-head, .phrase-tail, .task-end, .sentence .phrase-label { white-space: nowrap; }
+.journal-lock { min-height: 60svh; display: grid; place-items: center; padding: 20px var(--gutter); outline: none; }
+.privacy-card { display: flex; flex-direction: column; align-items: flex-start; gap: 16px; }
+.journal-lock h1 { margin: 0; font-size: 30px; line-height: 1.35; }
+.journal-lock p { margin: 0; color: var(--meta); line-height: 1.55; }
+.weather-suggestion, .evening-button { margin-top: 14px; }
+.weather-sheet-suggestion { margin: -10px 0 20px; color: var(--meta); font-size: 13px; }
+.section-title { margin: 0 0 6px; font-size: 15px; }
+.section-detail { margin: 0 0 9px; color: var(--meta); font-size: 13px; line-height: 1.5; }
+.setting-time { background: transparent; border: 0; font-size: 14px; color: var(--meta); font-variant-numeric: tabular-nums; }
+.recording-sheet .dictation-transcript { min-height: 80px; font-size: 24px; font-weight: 650; line-height: 1.55; overflow-wrap: anywhere; }
+.supporter-samples { display: flex; gap: 12px; font-size: 22px; margin: 12px 0 20px; }
+.danger-text { color: #9e392b; }
+.destructive-button { background: #9e392b; color: var(--paper); }
