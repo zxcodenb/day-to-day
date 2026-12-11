@@ -423,7 +423,6 @@ function renderMain() {
   if (ending) main.append(ending);
   const reflections = renderReflections(day);
   if (reflections) main.append(reflections);
-  if (isToday && day.feeling) main.append(el('p', { class: 'written', text: `写于 ${timeWritten(day)} · ${pluralDone(day)}` }));
   if (isToday) {
     $('#bottom-actions').append(makeButton('添加', 'plus', () => day.feeling ? openKindSheet(date) : openWeatherSheet(date, false), 'fab add-fab'));
   } else {
@@ -431,15 +430,9 @@ function renderMain() {
     actions.append(makeButton('今天', 'arrowDown', () => { viewDate = today; renderMain(); window.scrollTo(0, 0); }));
     if (state.days[date]) actions.append(makeButton('回顾', 'pen', () => openReflectionSheet(date)));
     $('#bottom-actions').append(actions);
-    if (day.feeling) main.append(el('p', { class: 'written', text: `写于 ${timeWritten(day)} · ${pluralDone(day)}` }));
   }
   $('#calendar-toggle').setAttribute('aria-label', calendarMode ? '关闭日历' : '查看往日');
   $('#settings-toggle').setAttribute('aria-label', '设置');
-}
-function timeWritten(day) {
-  if (demo) return day.createdAt?.slice(11, 16).replace(/^0/, '') || '9:46';
-  const date = new Date(day.createdAt);
-  return `${date.getHours()}:${pad(date.getMinutes())}`;
 }
 function fmtMonth(month) { return `${month.getFullYear()}-${pad(month.getMonth() + 1)}`; }
 function monthName(month) { return `${month.getFullYear()}年 ${month.getMonth() + 1}月`; }

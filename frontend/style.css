@@ -61,7 +61,6 @@ body.mobile .window-drag { height: 0; }
 .inline-plus { width: .88em; height: .88em; background: var(--pill); display: inline-flex; align-items: center; justify-content: center; vertical-align: .015em; margin: 0 .035em 0 .08em; border-radius: 50%; }
 .inline-plus .gly { width: .53em; height: .53em; }
 .inline-plus:active { transform: scale(.87); }
-.written { color: var(--meta); font-weight: 500; font-size: 14px; line-height: 1.7; margin: 23px 0 0; letter-spacing: -.2px; }
 .day-note { margin: 31px 0 0; font-size: 18px; line-height: 1.7; white-space: pre-wrap; overflow-wrap: anywhere; }
 .ending-line { margin: 30px 0 0; display: flex; gap: 8px; align-items: center; color: var(--meta); font-size: 15px; }
 .ending-line .gly { width: 19px; height: 19px; }
@@ -168,7 +167,6 @@ body.reduced-motion *, body.reduced-motion *::before, body.reduced-motion *::aft
   .toolbar { max-width: 700px; margin: auto; padding-left: 37px; padding-right: 37px; height: 90px; }
   #main { padding-top: 22px; }
   .date-label { font-size: 16px; margin-bottom: 20px; }
-  .written { font-size: 15px; }
   .calendar-day { border-radius: 21px; font-size: 17px; padding: 10px; }
   .calendar-day.empty { padding: 8.5px; }
   .month-grid { gap: 14px; }
@@ -204,7 +202,6 @@ body.desktop .toolbar { height: 56px; padding-top: 2px; margin-top: 17px; }
 .task .item-time { white-space: nowrap; }
 .task.is-done .item-time { color: var(--lead); text-decoration: line-through; }
 .date-label { font-size: 14px; margin-bottom: 15px; }
-.written { margin-top: 23px; }
 .bottom-actions { bottom: max(32px, env(safe-area-inset-bottom, 0px)); }
 .sheet.weather-sheet { min-height: 412px; padding-top: 31px; padding-bottom: 60px; }
 .weather-sheet .sheet-close { width: 42px; height: 18px; top: 0; left: calc(50% - 21px); right: auto; background: transparent; }
