@@ -3,12 +3,14 @@ import UIKit
 import WidgetKit
 
 final class DayTodaySystemPlugin: MyGoPlugin {
-    private let gate = MainActor.assumeIsolated {
+    // Built on first use: touching the audio session, notification center or
+    // StoreKit while the app launches can stall the main thread on a simulator.
+    private lazy var gate = MainActor.assumeIsolated {
         DayTodayJournalGate(active: UIApplication.shared.applicationState == .active)
     }
-    private let dictation = MainActor.assumeIsolated { DayTodayDictation(audio: .sharedInstance()) }
-    private let reminders = MainActor.assumeIsolated { DayTodayReminders() }
-    private let supporter = MainActor.assumeIsolated { DayTodaySupporter() }
+    private lazy var dictation = MainActor.assumeIsolated { DayTodayDictation() }
+    private lazy var reminders = MainActor.assumeIsolated { DayTodayReminders() }
+    private lazy var supporter = MainActor.assumeIsolated { DayTodaySupporter() }
     private lazy var cloud = DayTodayCloud()
 
     func call(_ method: String, _ args: [String: Any], _ reply: @escaping PluginReply) {

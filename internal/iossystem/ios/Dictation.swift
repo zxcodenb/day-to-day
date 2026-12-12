@@ -18,7 +18,6 @@ final class DayTodayDictation: NSObject {
         }
     }
 
-    private let audio: AVAudioSession
     private var attempt: UUID?
     private var current: Recording?
     private var text = ""
@@ -26,11 +25,10 @@ final class DayTodayDictation: NSObject {
     private var finishWaiters: [CheckedContinuation<String, Never>] = []
     private var finishTimeout: Task<Void, Never>?
 
-    init(audio: AVAudioSession) {
-        self.audio = audio
+    override init() {
         super.init()
         let center = NotificationCenter.default
-        center.addObserver(self, selector: #selector(interrupted(_:)), name: AVAudioSession.interruptionNotification, object: audio)
+        center.addObserver(self, selector: #selector(interrupted(_:)), name: AVAudioSession.interruptionNotification, object: nil)
         for name in [UIApplication.willResignActiveNotification, UIScene.willDeactivateNotification] {
             center.addObserver(self, selector: #selector(deactivated(_:)), name: name, object: nil)
         }
@@ -119,6 +117,7 @@ final class DayTodayDictation: NSObject {
     }
 
     private func begin(_ recognizer: SFSpeechRecognizer, id: UUID) throws {
+        let audio = AVAudioSession.sharedInstance()
         try audio.setCategory(.record, mode: .measurement)
         try audio.setActive(true)
         let engine = AVAudioEngine()
@@ -171,7 +170,7 @@ final class DayTodayDictation: NSObject {
     }
 
     private func deactivateAudio() {
-        try? audio.setActive(false, options: .notifyOthersOnDeactivation)
+        try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
     }
 
     private func end(cancelTask: Bool) {
