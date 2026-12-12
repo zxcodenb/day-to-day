@@ -42,7 +42,7 @@ body.mobile .window-drag { height: 0; }
 .icon-button .gly { width: 25px; height: 25px; }
 .icon-button:active { transform: scale(.91); }
 #main { position: relative; z-index: 1; padding: 14px var(--gutter) 180px; margin: 0 auto; max-width: 700px; outline: none; }
-.date-label { margin: 0 0 15px; font-size: 14px; line-height: 1.6; font-weight: 550; color: var(--meta); letter-spacing: -.3px; }
+.date-label { margin: 0 0 8px; font-size: 14px; line-height: 1.6; font-weight: 550; color: var(--meta); letter-spacing: -.3px; }
 .sentence { font-size: var(--sentence-size); line-height: 1.58; font-weight: 700; letter-spacing: -.8px; overflow-wrap: anywhere; margin: 0; }
 .sentence .lead, .sentence .punct { color: var(--lead); }
 .weather-inline { display: inline; font: inherit; letter-spacing: inherit; white-space: nowrap; }
@@ -196,7 +196,7 @@ body.browser .toolbar, body.mobile .toolbar, body.desktop .toolbar { height: 56p
 body.mobile[data-platform="ios"] .toolbar { height: 44px; padding-top: 0; margin-top: 0; }
 #main { padding-top: 14px; }
 body.mobile[data-platform="ios"] #main:not(.calendar-view) { padding-top: 16px; }
-.sentence { line-height: 1.57; font-size: var(--sentence-size); font-weight: 700; letter-spacing: -.6px; }
+.sentence { line-height: 1.5; font-size: var(--sentence-size); font-weight: 700; letter-spacing: -.6px; }
 :root { --sentence-size: 30px; }
 .sentence .lead { white-space: normal; }
 .task { font: inherit; line-height: inherit; letter-spacing: inherit; }
@@ -208,8 +208,7 @@ body.mobile[data-platform="ios"] #main:not(.calendar-view) { padding-top: 16px; 
   animation: mark-ink .34s var(--ease);
 }
 @keyframes mark-ink { from { background-size: 0 2px; } }
-.date-label { font-size: 14px; margin-bottom: 15px; }
-.journal-meta { margin: 20px 0 0; font-size: 12px; line-height: 1.5; font-weight: 500; color: var(--meta); }
+.journal-meta { margin: 20px 0 0; font-size: 14px; line-height: 1.5; font-weight: 500; color: var(--meta); }
 .press-add { touch-action: none; }
 .bottom-actions { bottom: max(32px, env(safe-area-inset-bottom, 0px)); }
 .sheet.weather-sheet { min-height: 412px; padding-top: 31px; padding-bottom: 60px; }
