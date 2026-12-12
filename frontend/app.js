@@ -261,6 +261,11 @@ function renderTaskRow(item, date, { popped = false } = {}) {
     'aria-label': editable ? `${todayItem ? toggle : '修正'}：${item.text}` : null,
     'aria-pressed': todayItem ? String(!!item.done) : null,
   });
+  if (popped) {
+    const settle = () => button.classList.remove('is-popping');
+    button.addEventListener('animationend', settle, { once: true });
+    setTimeout(settle, 600);
+  }
   const text = item.text;
   const firstLength = text.codePointAt(0) > 0xffff ? 2 : 1;
   const last = textWords?.segment(text).containing(text.length - 1);
