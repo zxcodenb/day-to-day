@@ -63,6 +63,7 @@ func main() {
 		}))
 		openWindow()
 		if isIOS {
+			go service.ConfigureWebView(context.Background())
 			go service.maintainNative()
 			go service.maintainCloud()
 		} else {

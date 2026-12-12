@@ -1,5 +1,6 @@
 import AVFoundation
 import UIKit
+import WebKit
 import WidgetKit
 
 final class DayTodaySystemPlugin: MyGoPlugin {
@@ -26,6 +27,12 @@ final class DayTodaySystemPlugin: MyGoPlugin {
                 return reply(.failure(PluginFailure("ContainerUnavailable", "无法打开日记共享容器。")))
             }
             reply(.success(url.path))
+        case "configureWebView":
+            for scene in UIApplication.shared.connectedScenes {
+                guard let windowScene = scene as? UIWindowScene else { continue }
+                for window in windowScene.windows { Self.edgeToEdge(in: window) }
+            }
+            reply(.success(nil))
         case "reloadWidgets":
             WidgetCenter.shared.reloadAllTimelines()
             reply(.success(nil))
@@ -82,6 +89,13 @@ final class DayTodaySystemPlugin: MyGoPlugin {
         default:
             reply(.failure(PluginFailure("NoMethod", method)))
         }
+    }
+
+    /// The page pads itself with env(safe-area-inset-top); letting WKWebView
+    /// also inset its content would leave the window colour above the sky.
+    private static func edgeToEdge(in view: UIView) {
+        if let web = view as? WKWebView { web.scrollView.contentInsetAdjustmentBehavior = .never }
+        for child in view.subviews { edgeToEdge(in: child) }
     }
 
     private static func array(_ key: String, in args: [String: Any]) throws -> [[String: Any]] {

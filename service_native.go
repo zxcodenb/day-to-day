@@ -168,6 +168,17 @@ func (j *Journal) Unlock(ctx context.Context) error {
 	return nil
 }
 
+// ConfigureWebView lets the page reach under the status bar, so the sky is
+// continuous instead of stopping at the safe area.
+func (j *Journal) ConfigureWebView(ctx context.Context) error {
+	if !isIOS {
+		return nil
+	}
+	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
+	defer cancel()
+	return iosystem.Call(ctx, "configureWebView", nil, nil)
+}
+
 func (j *Journal) SetSheetBackdrop(ctx context.Context, dim bool) error {
 	if !isIOS {
 		return nil
