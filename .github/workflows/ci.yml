@@ -60,6 +60,8 @@ jobs:
     name: Package ARM64 iOS Simulator app
     runs-on: macos-15
     timeout-minutes: 20
+    permissions:
+      contents: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -77,6 +79,13 @@ jobs:
           name: ios-simulator-app
           path: ${{ runner.temp }}/day-to-day-ios-simulator.zip
           retention-days: 14
+      - name: Publish simulator build for download
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "qa-ios-$GITHUB_RUN_ID" "$RUNNER_TEMP/day-to-day-ios-simulator.zip" \
+            --repo "$GITHUB_REPOSITORY" --prerelease \
+            --title "iOS QA build $GITHUB_RUN_ID" --notes "Temporary simulator build for verification."
 
   release:
     name: Publish GitHub Release
