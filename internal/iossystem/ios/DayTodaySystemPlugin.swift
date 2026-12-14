@@ -13,6 +13,7 @@ final class DayTodaySystemPlugin: MyGoPlugin {
     private lazy var reminders = MainActor.assumeIsolated { DayTodayReminders() }
     private lazy var supporter = MainActor.assumeIsolated { DayTodaySupporter() }
     private lazy var cloud = DayTodayCloud()
+    private lazy var exports = MainActor.assumeIsolated { DayTodayExportPicker() }
 
     func call(_ method: String, _ args: [String: Any], _ reply: @escaping PluginReply) {
         // MyGo calls the plugin on the main thread.
@@ -27,6 +28,13 @@ final class DayTodaySystemPlugin: MyGoPlugin {
                 return reply(.failure(PluginFailure("ContainerUnavailable", "无法打开日记共享容器。")))
             }
             reply(.success(url.path))
+        case "documentsDirectory":
+            reply(.success(URL.documentsDirectory.path))
+        case "exportFile":
+            guard let path = args["path"] as? String else {
+                return reply(.failure(PluginFailure("InvalidArguments", "缺少导出文件。")))
+            }
+            exports.present(URL(fileURLWithPath: path), reply: reply)
         case "configureWebView":
             for scene in UIApplication.shared.connectedScenes {
                 guard let windowScene = scene as? UIWindowScene else { continue }

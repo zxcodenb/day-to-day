@@ -17,6 +17,8 @@
     "launchScreen": { "background": "#FBF7F0" },
     "extensions": [{ "path": "build/ios-widget/DayToDayWidgets.appex" }],
     "infoPlist": {
+      "UIFileSharingEnabled": true,
+      "LSSupportsOpeningDocumentsInPlace": true,
       "NSLocationWhenInUseUsageDescription": "仅在你选择使用当前位置时，用于查询当地实时天气。",
       "CFBundleIcons": {
         "CFBundlePrimaryIcon": { "CFBundleIconName": "AppIcon", "CFBundleIconFiles": ["AppIcon60x60"] },

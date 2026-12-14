@@ -835,7 +835,7 @@ function bindAddGesture(button, date, kind, onTap) {
     const timer = setTimeout(() => {
       if (!button.isConnected || openModal || suspended || date !== today) return;
       held = true;
-      if (isIOS() && nativeStatus?.speech) session = startDictation(date, kind);
+      if (isIOS()) session = startDictation(date, kind);
       else openItemSheet(date, null, kind);
       $('#overlay').setPointerCapture(pointer);
     }, 420);
@@ -877,9 +877,7 @@ function startDictation(date, kind) {
     await pendingCancellation;
     if (dictation !== session) return;
     try {
-      await call('StartDictation');
-      if (dictation !== session) return;
-      const status = await call('DictationStatus');
+      const status = await call('StartDictation');
       if (dictation !== session) return;
       if (status.error) throw new Error(status.error);
       if (!status.recording) throw new Error('语音识别尚未开始');
@@ -967,7 +965,10 @@ function openTextSheet({ title, placeholder, value = '', optional = false, skip 
 }
 async function exportJournal(format) {
   if (hasBridge) {
-    try { const file = await call('Export', demo, format); if (file) showToast('日记已导出'); }
+    try {
+      const file = await call('Export', demo, format);
+      if (file) showToast(isIOS() ? `已保存到${file}` : '日记已导出');
+    }
     catch (err) { showToast(err.message); }
     return;
   }
@@ -1240,7 +1241,8 @@ function openPosterSheet() {
         drawSkyPoster(poster, select.value, state.days, today, style);
         const png = poster.toDataURL('image/png').split(',')[1];
         poster.width = poster.height = 0;
-        if (await call('ExportSkyPoster', select.value, png)) showToast('海报已导出');
+        const file = await call('ExportSkyPoster', select.value, png);
+        if (file) showToast(`已保存到${file}`);
       } catch (error) { showToast(error.message); }
       finally { save.disabled = false; }
     } });

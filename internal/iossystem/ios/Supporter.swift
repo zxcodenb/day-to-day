@@ -48,7 +48,15 @@ final class DayTodaySupporter {
     }
 
     func restore() async throws -> [String: Any] {
-        try await AppStore.sync()
+        do {
+            try await AppStore.sync()
+        } catch StoreKitError.userCancelled {
+            throw PluginFailure("RestoreCancelled", "已取消恢复购买。")
+        } catch let error as SKError where error.code == .paymentCancelled {
+            throw PluginFailure("RestoreCancelled", "已取消恢复购买。")
+        } catch {
+            throw PluginFailure("RestoreFailed", "无法恢复购买，请检查网络并确认已登录购买时使用的 Apple 账户。")
+        }
         return await status()
     }
 

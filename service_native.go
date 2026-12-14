@@ -205,11 +205,13 @@ func nativeNotificationPermission(ctx context.Context) error {
 	return nil
 }
 
-func (j *Journal) StartDictation(ctx context.Context) error {
+func (j *Journal) StartDictation(ctx context.Context) (dictationStatus, error) {
+	var status dictationStatus
 	if _, err := j.openForUser(false); err != nil {
-		return err
+		return status, err
 	}
-	return iosystem.Call(ctx, "startDictation", nil, nil)
+	err := iosystem.Call(ctx, "startDictation", nil, &status)
+	return status, err
 }
 
 func (j *Journal) DictationStatus(ctx context.Context) (dictationStatus, error) {
@@ -269,6 +271,8 @@ func (j *Journal) requestSupporter(ctx context.Context, method string) (supporte
 	err := iosystem.Call(ctx, method, nil, &status)
 	if err == nil {
 		j.supporter.Store(&status)
+	} else if native, ok := errors.AsType[*mygo.NativeError](err); ok && native.Message != "" {
+		return status, errors.New(native.Message)
 	}
 	return status, err
 }

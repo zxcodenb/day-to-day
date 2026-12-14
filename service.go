@@ -7,7 +7,6 @@ import (
 	"fmt"
 	"log"
 	"os"
-	"path/filepath"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -217,7 +216,7 @@ func (j *Journal) Export(ctx context.Context, demo bool, format string) (string,
 	}
 	name := fmt.Sprintf("day-to-day-%s.%s", time.Now().Format(time.DateOnly), format)
 	if isIOS {
-		return saveCopy(name, []byte(content))
+		return j.saveCopy(demo, name, []byte(content))
 	}
 	path, err := mygo.Dialog.Save(mygo.SaveDialogOptions{
 		Parent: mygo.CallerWindow(ctx), Title: "导出日记",
@@ -247,20 +246,7 @@ func (j *Journal) ExportSkyPoster(month, png string) (string, error) {
 	if err != nil || len(data) < 8 || string(data[:8]) != "\x89PNG\r\n\x1a\n" {
 		return "", errors.New("无法读取天空海报")
 	}
-	return saveCopy("day-to-day-sky-"+month+".png", data)
-}
-
-func saveCopy(name string, content []byte) (string, error) {
-	dir, err := os.MkdirTemp("", "daytoday-export-*")
-	if err != nil {
-		return "", err
-	}
-	defer os.RemoveAll(dir)
-	file := filepath.Join(dir, name)
-	if err := os.WriteFile(file, content, 0600); err != nil {
-		return "", err
-	}
-	return mygo.Dialog.SaveCopy(file, name)
+	return j.saveCopy(false, "day-to-day-sky-"+month+".png", data)
 }
 
 func (j *Journal) desktopReminders() {

@@ -70,3 +70,62 @@ func TestMigrateJournalLeavesUnreadableLegacyFile(t *testing.T) {
 		t.Fatalf("invalid shared copy created: %v", err)
 	}
 }
+
+func TestExportPreservesEarlierCopiesAndCleansStaging(t *testing.T) {
+	documents, staging := t.TempDir(), t.TempDir()
+	const name = "day-to-day-2026-12-14.json"
+	original := filepath.Join(documents, name)
+	if err := os.WriteFile(original, []byte("first"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	for i, text := range []string{"second", "third"} {
+		file := filepath.Join(staging, name)
+		if err := os.WriteFile(file, []byte(text), 0600); err != nil {
+			t.Fatal(err)
+		}
+		created, err := publishExport(file, documents)
+		if err != nil {
+			t.Fatal(err)
+		}
+		want := []string{"day-to-day-2026-12-14 (2).json", "day-to-day-2026-12-14 (3).json"}[i]
+		if created != want {
+			t.Fatalf("export named %q, want %q", created, want)
+		}
+		if err := os.Remove(file); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for file, want := range map[string]string{name: "first", "day-to-day-2026-12-14 (2).json": "second", "day-to-day-2026-12-14 (3).json": "third"} {
+		if got, err := os.ReadFile(filepath.Join(documents, file)); err != nil || string(got) != want {
+			t.Fatalf("saved %s = %q, %v, want %q", file, got, err, want)
+		}
+	}
+	if _, err := publishExport(original, original); err == nil {
+		t.Fatal("export reported success for a non-directory destination")
+	}
+}
+
+func TestClearStagedExportsOnlyRemovesAbandonedJournalCopies(t *testing.T) {
+	root := t.TempDir()
+	const legacy = "FE76A1F6-CBDC-4F27-970F-04B1E7E46D9E/"
+	for _, file := range []string{legacy + "day-to-day-2026-12-09.json", "daytoday-export-123/day-to-day-2026-12-09.md", legacy + "keep.json", "other/day-to-day-2026-12-09.md"} {
+		path := filepath.Join(root, file)
+		if err := os.MkdirAll(filepath.Dir(path), 0700); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(path, []byte("data"), 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	clearStagedExports(root)
+	for _, file := range []string{legacy + "day-to-day-2026-12-09.json", "daytoday-export-123"} {
+		if _, err := os.Stat(filepath.Join(root, file)); !errors.Is(err, os.ErrNotExist) {
+			t.Fatalf("staged export %s survived cleanup: %v", file, err)
+		}
+	}
+	for _, file := range []string{legacy + "keep.json", "other/day-to-day-2026-12-09.md"} {
+		if data, err := os.ReadFile(filepath.Join(root, file)); err != nil || string(data) != "data" {
+			t.Fatalf("unrelated file %s changed: %q, %v", file, data, err)
+		}
+	}
+}

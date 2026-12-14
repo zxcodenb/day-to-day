@@ -18,6 +18,9 @@ import (
 var frontend embed.FS
 
 func main() {
+	if isIOS {
+		clearStagedExports(os.TempDir())
+	}
 	mygo.App.SetName("Day to Day")
 	if os.Getenv("DAYTODAY_DATA_DIR") != "" {
 		mygo.App.SetPath(mygo.PathUserData, os.Getenv("DAYTODAY_DATA_DIR"))
