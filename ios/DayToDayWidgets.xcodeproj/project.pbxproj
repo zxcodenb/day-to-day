@@ -38,7 +38,7 @@
 		200000000000000000000008 = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (200000000000000000000006); runOnlyForDeploymentPostprocessing = 0; };
 		200000000000000000000009 = {isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = (200000000000000000000007); runOnlyForDeploymentPostprocessing = 0; };
 		20000000000000000000000A = {isa = XCConfigurationList; buildConfigurations = (20000000000000000000000B); defaultConfigurationIsVisible = 0; defaultConfigurationName = Debug; };
-		20000000000000000000000B = {isa = XCBuildConfiguration; buildSettings = {GENERATE_INFOPLIST_FILE = YES; IPHONEOS_DEPLOYMENT_TARGET = 17.0; PRODUCT_BUNDLE_IDENTIFIER = com.local.daytoday.uitests; SDKROOT = iphoneos; SUPPORTED_PLATFORMS = iphonesimulator; SWIFT_VERSION = 5.0; TARGETED_DEVICE_FAMILY = 1; }; name = Debug; };
+		20000000000000000000000B = {isa = XCBuildConfiguration; buildSettings = {ALWAYS_SEARCH_USER_PATHS = NO; GENERATE_INFOPLIST_FILE = YES; IPHONEOS_DEPLOYMENT_TARGET = 17.0; ONLY_ACTIVE_ARCH = YES; PRODUCT_BUNDLE_IDENTIFIER = com.local.daytoday.uitests; PRODUCT_NAME = "$(TARGET_NAME)"; SDKROOT = iphoneos; SUPPORTED_PLATFORMS = iphonesimulator; SWIFT_OPTIMIZATION_LEVEL = "-Onone"; SWIFT_VERSION = 5.0; TARGETED_DEVICE_FAMILY = 1; }; name = Debug; };
 		20000000000000000000000C = {isa = PBXFrameworksBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
 	};
 	rootObject = 100000000000000000000001;
