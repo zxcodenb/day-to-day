@@ -21,7 +21,20 @@ xcodebuild -project ios/DayToDayWidgets.xcodeproj -scheme DayToDayUITests \
 if [[ -d "$result" ]]; then
     xcrun xcresulttool export attachments --path "$result" --output-path "$work/attachments"
 fi
-if (( status )); then exit "$status"; fi
+if (( status )); then
+    # XCTest reports only a launch denial if the app exits during bootstrap.
+    xcrun simctl launch --stdout="$work/app.out" --stderr="$work/app.err" "$phone" "$id" || echo 'Standalone launch failed'
+    xcrun simctl spawn "$phone" log show --last 8m --style compact --predicate \
+        '(process == "Day to Day" AND (messageType == error OR messageType == fault OR subsystem == "com.local.daytoday")) OR (eventMessage CONTAINS "com.local.daytoday" AND (eventMessage CONTAINS[c] "exited" OR eventMessage CONTAINS[c] "termination"))' | tail -65
+    for output in "$work/app.out" "$work/app.err"; do
+        if [[ -s $output ]]; then head -80 "$output"; fi
+    done
+    for report in "$HOME/Library/Logs/DiagnosticReports/Day to Day"*.ips; do
+        [[ -f $report ]] || continue
+        jq 'select(.exception) | {exception, termination, asi, stack: .threads[.faultingThread].frames[:20], lastExceptionBacktrace: .lastExceptionBacktrace[:16]}' "$report"
+    done
+    exit "$status"
+fi
 
 # Do not accept a success toast unless the copy made it out of the staging directory.
 data=$(xcrun simctl get_app_container "$phone" "$id" data)

@@ -32,7 +32,7 @@ final class DayToDayUITests: XCTestCase {
         pack.tap()
     }
 
-    func testSupporterPurchaseRefundAndRestore() throws {
+    func testSupporterPurchaseRefundAndRestore() async throws {
         continueAfterFailure = false
         let url = try XCTUnwrap(Bundle(for: Self.self).url(forResource: "Supporter", withExtension: "storekit"))
         let session = try SKTestSession(contentsOf: url)
@@ -73,7 +73,7 @@ final class DayToDayUITests: XCTestCase {
         capture("refunded")
 
         // An external transaction must be picked up by Restore without a second charge.
-        try session.buyProduct(productIdentifier: transaction.productIdentifier)
+        try await session.buyProduct(identifier: transaction.productIdentifier)
         let count = session.allTransactions().count
         app.buttons["恢复购买"].tap()
         requireVisible(app.buttons["天空海报"])
