@@ -59,7 +59,7 @@ jobs:
   build-ios-simulator:
     name: Package ARM64 iOS Simulator app
     runs-on: macos-15
-    timeout-minutes: 20
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -94,6 +94,8 @@ jobs:
           path: |
             build/ios-test/*/attachments/*.png
             build/ios-test/*/attachments/manifest.json
+            build/ios-test/*/stall-*.png
+            build/ios-test/*/stall-*.txt
           retention-days: 14
 
   release:

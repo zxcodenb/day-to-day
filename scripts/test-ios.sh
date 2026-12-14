@@ -37,10 +37,29 @@ plutil -replace "$target.UITargetAppPath" -string "$app" "$plan"
 plutil -replace "$target.UITargetAppBundleIdentifier" -string "$id" "$plan"
 plutil -insert "$target.DependentProductPaths" -string "$app" -append "$plan"
 
+# Capture the first stalled accessibility query per test, even if XCTest
+# itself can't take a snapshot. Only sample this run's simulator process.
+record_stalls() {
+    local line pid sampled=0
+    while IFS= read -r line; do
+        printf '%s\n' "$line"
+        if [[ $line == 'Test Case '*started.* ]]; then sampled=0; fi
+        if [[ $sampled == 0 && $line == *'(retry 1)'* ]]; then
+            sampled=1
+            xcrun simctl io "$phone" screenshot "$work/stall-$SECONDS.png" || continue
+            pid=$(pgrep -f "/$phone/.*/Day to Day.app/Day to Day" | head -1) || continue
+            if sample "$pid" 1 -file "$work/stall-$pid.txt"; then
+                awk '/^Call graph:/ {left=43} left > 0 {print; left--}' "$work/stall-$pid.txt"
+            fi
+        fi
+    done
+}
+
 result="$work/Acceptance.xcresult"
 status=0
 xcodebuild test-without-building -xctestrun "$plan" -destination "$destination" \
-    -parallel-testing-enabled NO -resultBundlePath "$result" || status=$?
+    -parallel-testing-enabled NO -test-timeouts-enabled YES -default-test-execution-time-allowance 240 \
+    -resultBundlePath "$result" 2>&1 | record_stalls || status=$?
 if [[ -d "$result" ]]; then
     xcrun xcresulttool export attachments --path "$result" --output-path "$work/attachments"
 fi
@@ -56,15 +75,24 @@ if (( status )); then
         [[ -f $report ]] || continue
         jq 'select(.exception) | {exception, termination, asi, stack: .threads[.faultingThread].frames[:20], lastExceptionBacktrace: .lastExceptionBacktrace[:16]}' "$report"
     done
-    exit "$status"
 fi
 
-# Do not accept a success toast unless the copy made it out of the staging directory.
+# Check each saved file independently, outside the staging directory.
 data=$(xcrun simctl get_app_container "$phone" "$id" data)
 groups="$HOME/Library/Developer/CoreSimulator/Devices/$phone/data/Containers/Shared/AppGroup"
 journal=$(find "$groups" "$data/Documents" -type f -name 'day-to-day-*.json' -print -quit)
-jq -e '.days["2026-12-09"].items | any(.text == "牙医" and .time == "15:00" and .reminder) and any(.text == "做完幻灯片" and .done)' "$journal"
+if [[ -n $journal ]] && jq -e '.days["2026-12-09"].items | any(.text == "牙医" and .time == "15:00" and .reminder) and any(.text == "做完幻灯片" and .done)' "$journal"; then
+    echo 'Verified Files JSON export'
+else
+    echo 'Missing or invalid Files JSON export' >&2
+    status=1
+fi
 poster=$(find "$data/Documents" -name 'day-to-day-sky-*.png' -print -quit)
-size=$(sips -g pixelWidth -g pixelHeight "$poster")
-[[ $size == *'pixelWidth: 2100'* && $size == *'pixelHeight: 2800'* ]]
-echo "Verified Files JSON and 2100 × 2800 PNG exports"
+if [[ -n $poster ]] && size=$(sips -g pixelWidth -g pixelHeight "$poster") &&
+    [[ $size == *'pixelWidth: 2100'* && $size == *'pixelHeight: 2800'* ]]; then
+    echo 'Verified 2100 × 2800 PNG export'
+else
+    echo 'Missing or invalid PNG export' >&2
+    status=1
+fi
+exit "$status"

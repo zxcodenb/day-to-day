@@ -12,23 +12,23 @@ final class DayToDayUITests: XCTestCase {
         add(attachment)
     }
 
-    private func requireVisible(_ element: XCUIElement, file: StaticString = #filePath, line: UInt = #line) {
-        if !element.waitForExistence(timeout: 15) {
-            capture("missing-control")
-            XCTFail("Missing \(element)\n\(app.debugDescription)", file: file, line: line)
-        }
+    private func requireVisible(_ element: XCUIElement, file: StaticString = #filePath, line: UInt = #line) throws {
+        let found = element.waitForExistence(timeout: 20)
+        if !found { capture("missing-control") }
+        // continueAfterFailure alone doesn't stop an async XCTest method.
+        _ = try XCTUnwrap(found ? element : nil, "Missing \(element)", file: file, line: line)
     }
 
-    private func openSettings() {
+    private func openSettings() throws {
         let settings = app.buttons["设置"]
-        requireVisible(settings)
+        try requireVisible(settings)
         settings.tap()
     }
 
-    private func openSupporter() {
-        openSettings()
+    private func openSupporter() throws {
+        try openSettings()
         let pack = app.buttons.matching(NSPredicate(format: "label BEGINSWITH '支持包'")).firstMatch
-        requireVisible(pack)
+        try requireVisible(pack)
         pack.tap()
     }
 
@@ -46,30 +46,30 @@ final class DayToDayUITests: XCTestCase {
         }
 
         app.launch()
-        openSupporter()
+        try openSupporter()
         let buy = app.buttons.matching(NSPredicate(format: "label BEGINSWITH '购买支持包 · '")).firstMatch
-        requireVisible(buy)
+        try requireVisible(buy)
         XCTAssertTrue(buy.wait(for: \.isEnabled, toEqual: true, timeout: 10))
         capture("offer")
         buy.tap()
-        requireVisible(app.buttons["天空海报"])
+        try requireVisible(app.buttons["天空海报"])
         let transaction = try XCTUnwrap(session.allTransactions().first { $0.productIdentifier == "com.local.daytoday.supporter" })
         capture("purchased")
         app.buttons["天空海报"].tap()
-        requireVisible(app.buttons["导出 PNG"])
+        try requireVisible(app.buttons["导出 PNG"])
         app.buttons["导出 PNG"].tap()
-        requireVisible(app.alerts.buttons["存到本机"])
+        try requireVisible(app.alerts.buttons["存到本机"])
         app.alerts.buttons["存到本机"].tap()
-        requireVisible(app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'day-to-day-sky-'")).firstMatch)
+        try requireVisible(app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'day-to-day-sky-'")).firstMatch)
         capture("poster-saved")
 
         app.terminate()
         try session.refundTransaction(identifier: transaction.identifier)
         app.launch()
-        openSupporter()
-        requireVisible(buy)
+        try openSupporter()
+        try requireVisible(buy)
         XCTAssertTrue(buy.wait(for: \.isEnabled, toEqual: true, timeout: 10))
-        requireVisible(app.buttons["预览天空海报"])
+        try requireVisible(app.buttons["预览天空海报"])
         XCTAssertFalse(app.buttons["天空海报"].exists)
         capture("refunded")
 
@@ -77,41 +77,41 @@ final class DayToDayUITests: XCTestCase {
         try await session.buyProduct(identifier: transaction.productIdentifier)
         let count = session.allTransactions().count
         app.buttons["恢复购买"].tap()
-        requireVisible(app.buttons["天空海报"])
+        try requireVisible(app.buttons["天空海报"])
         XCTAssertEqual(session.allTransactions().count, count)
         capture("restored")
     }
 
-    func testFilesExportOfSampleJournal() {
+    func testFilesExportOfSampleJournal() throws {
         continueAfterFailure = false
         app.launch()
         defer { app.terminate() }
-        requireVisible(app.buttons["选择今天的心情"])
+        try requireVisible(app.buttons["选择今天的心情"])
         capture("first-launch")
-        openSettings()
+        try openSettings()
         app.swipeUp()
-        requireVisible(app.buttons["查看截图示例"])
+        try requireVisible(app.buttons["查看截图示例"])
         app.buttons["查看截图示例"].tap()
-        requireVisible(app.buttons["标记未完成：做完幻灯片"])
-        openSettings()
+        try requireVisible(app.buttons["标记未完成：做完幻灯片"])
+        try openSettings()
         app.swipeUp()
-        requireVisible(app.buttons["导出或删除"])
+        try requireVisible(app.buttons["导出或删除"])
         app.buttons["导出或删除"].tap()
-        requireVisible(app.buttons["导出 JSON"])
+        try requireVisible(app.buttons["导出 JSON"])
         app.buttons["导出 JSON"].tap()
-        requireVisible(app.alerts.buttons["选择其他位置"])
+        try requireVisible(app.alerts.buttons["选择其他位置"])
         app.alerts.buttons["选择其他位置"].tap()
         let save = app.buttons["Save"]
-        requireVisible(save)
+        try requireVisible(save)
         if !save.isEnabled {
             let local = app.staticTexts["On My iPhone"]
-            requireVisible(local)
+            try requireVisible(local)
             local.tap()
         }
         XCTAssertTrue(save.wait(for: \.isEnabled, toEqual: true, timeout: 10))
         capture("files-picker")
         save.tap()
-        requireVisible(app.staticTexts.matching(NSPredicate(format: "label CONTAINS '已保存到' AND label CONTAINS '.json'")).firstMatch)
+        try requireVisible(app.staticTexts.matching(NSPredicate(format: "label CONTAINS '已保存到' AND label CONTAINS '.json'")).firstMatch)
         capture("files-saved")
     }
 }
