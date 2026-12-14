@@ -25,6 +25,7 @@ type deviceStatus struct {
 	Speech   bool   `json:"speech"`
 	Unlocked bool   `json:"unlocked"`
 	Version  string `json:"version"`
+	AppIcon  string `json:"appIcon"`
 }
 
 type supporterStatus struct {
@@ -38,6 +39,7 @@ type nativeStatus struct {
 	Locked    bool            `json:"locked"`
 	Speech    bool            `json:"speech"`
 	Version   string          `json:"version"`
+	AppIcon   string          `json:"appIcon"`
 	Cloud     string          `json:"cloud"`
 	Supporter supporterStatus `json:"supporter"`
 }
@@ -150,7 +152,7 @@ func (j *Journal) NativeStatus(ctx context.Context) (nativeStatus, error) {
 		}
 	}
 	status := nativeStatus{IOS: true, Locked: j.lockEnabled.Load() && (j.inBackground.Load() || !state.Unlocked),
-		Speech: state.Speech, Version: state.Version, Cloud: cloud}
+		Speech: state.Speech, Version: state.Version, AppIcon: state.AppIcon, Cloud: cloud}
 	if value := j.supporter.Load(); value != nil {
 		status.Supporter = *value
 	}
@@ -177,13 +179,6 @@ func (j *Journal) ConfigureWebView(ctx context.Context) error {
 	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
 	defer cancel()
 	return iosystem.Call(ctx, "configureWebView", nil, nil)
-}
-
-func (j *Journal) SetSheetBackdrop(ctx context.Context, dim bool) error {
-	if !isIOS {
-		return nil
-	}
-	return iosystem.Call(ctx, "setStatusBackdrop", map[string]bool{"dim": dim}, nil)
 }
 
 func (j *Journal) NativeGateReady(ctx context.Context) error {
@@ -231,6 +226,34 @@ func (j *Journal) FinishDictation(ctx context.Context) (string, error) {
 
 func (j *Journal) CancelDictation(ctx context.Context) error {
 	return iosystem.Call(ctx, "cancelDictation", nil, nil)
+}
+
+func (j *Journal) SupporterStatus(ctx context.Context) (supporterStatus, error) {
+	ctx, cancel := context.WithTimeout(ctx, 12*time.Second)
+	defer cancel()
+	return j.requestSupporter(ctx, "supporter")
+}
+
+func (j *Journal) requireSupporter() error {
+	if status := j.supporter.Load(); status == nil || !status.Owned {
+		return errors.New("请先购买或恢复支持包")
+	}
+	return nil
+}
+
+func (j *Journal) SetAppearance(ctx context.Context, style string) error {
+	return iosystem.Call(ctx, "setAppearance", map[string]string{"style": style}, nil)
+}
+
+func (j *Journal) SetAppIcon(ctx context.Context, name string) (string, error) {
+	if name != "" {
+		if err := j.requireSupporter(); err != nil {
+			return "", err
+		}
+	}
+	var selected string
+	err := iosystem.Call(ctx, "setAppIcon", map[string]string{"name": name}, &selected)
+	return selected, err
 }
 
 func (j *Journal) PurchaseSupporter(ctx context.Context) (supporterStatus, error) {
@@ -314,9 +337,7 @@ func (j *Journal) maintainCloud() {
 			continue
 		}
 		if j.supporter.Load() == nil {
-			ctx, cancel := context.WithTimeout(context.Background(), 12*time.Second)
-			_, _ = j.requestSupporter(ctx, "supporter")
-			cancel()
+			_, _ = j.SupporterStatus(context.Background())
 		}
 		j.syncCloud(s)
 	}

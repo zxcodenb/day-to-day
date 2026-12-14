@@ -16,6 +16,22 @@
     "orientations": ["portrait"],
     "launchScreen": { "background": "#FBF7F0" },
     "extensions": [{ "path": "build/ios-widget/DayToDayWidgets.appex" }],
-    "infoPlist": { "NSLocationWhenInUseUsageDescription": "仅在你选择使用当前位置时，用于查询当地实时天气。" }
+    "infoPlist": {
+      "NSLocationWhenInUseUsageDescription": "仅在你选择使用当前位置时，用于查询当地实时天气。",
+      "CFBundleIcons": {
+        "CFBundlePrimaryIcon": { "CFBundleIconName": "AppIcon", "CFBundleIconFiles": ["AppIcon60x60"] },
+        "CFBundleAlternateIcons": {
+          "Lagoon": { "CFBundleIconFiles": ["Lagoon"] },
+          "Dusk": { "CFBundleIconFiles": ["Dusk"] }
+        }
+      },
+      "CFBundleIcons~ipad": {
+        "CFBundlePrimaryIcon": { "CFBundleIconName": "AppIcon", "CFBundleIconFiles": ["AppIcon60x60", "AppIcon76x76"] },
+        "CFBundleAlternateIcons": {
+          "Lagoon": { "CFBundleIconFiles": ["Lagoon", "Lagoon76"] },
+          "Dusk": { "CFBundleIconFiles": ["Dusk", "Dusk76"] }
+        }
+      }
+    }
   }
 }

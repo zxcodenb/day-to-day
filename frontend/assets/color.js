@@ -25,11 +25,22 @@ const P = {
   stormy: [0x3B3A8F, 0x7A4BE0, 0x46449C, 0x36348A, 0x7D52DE, 0x6A45D0, 0x9F97E4, true],
 };
 
-export function palette(f) {
-  const p = P[f];
+const TINTS = {
+  lagoon: [0x63C7CC, 0x65A9EB, 0xB6F0D3].map(hex),
+  dusk: [0xB98EE6, 0xFA926E, 0xFFBDBF].map(hex),
+};
+
+export function palette(f, style) {
+  const p = P[f], tint = TINTS[style];
+  const shade = (i, side) => {
+    const rgb = hex(p[i]);
+    if (!tint) return rgb;
+    const amount = p[7] ? .22 : .44;
+    return rgb.map((value, channel) => value + (tint[side][channel] - value) * amount);
+  };
   return {
-    from: hex(p[0]), to: hex(p[1]), left: hex(p[2]), leftDeep: hex(p[3]),
-    right: hex(p[4]), rightDeep: hex(p[5]), glow: hex(p[6]), isDark: !!p[7],
+    from: shade(0, 0), to: shade(1, 1), left: shade(2, 0), leftDeep: shade(3, 0),
+    right: shade(4, 1), rightDeep: shade(5, 1), glow: shade(6, 2), isDark: !!p[7],
   };
 }
 
@@ -93,11 +104,11 @@ function profile(p) {
 }
 
 /** Twelve colours, row by row (top, middle, bottom), each row four columns. */
-export function meshColors(leading, trailing = leading) {
-  const a = profile(palette(leading));
+export function meshColors(leading, trailing = leading, style) {
+  const a = profile(palette(leading, style));
   let cols = a;
   if (trailing !== leading) {
-    const b = profile(palette(trailing));
+    const b = profile(palette(trailing, style));
     const w = [0, 0.3, 0.7, 1];
     cols = a.map((col, i) => col.map((c, r) => blend(c, b[i][r], w[i])));
   }
@@ -144,10 +155,10 @@ function stops(from, to, start, end) {
 }
 
 /** A 155° CSS gradient for a day's small sky. */
-export function swatch(morning, evening) {
-  const m = palette(morning);
+export function swatch(morning, evening, style) {
+  const m = palette(morning, style);
   if (evening && evening !== morning) {
-    const e = palette(evening);
+    const e = palette(evening, style);
     const from = blend(m.from, m.to, 0.35), to = blend(e.to, e.from, 0.2);
     return `linear-gradient(155deg, ${css(m.from)} 0%, ${stops(from, to, 0.2, 1).join(", ")})`;
   }

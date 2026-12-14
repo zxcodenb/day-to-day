@@ -176,6 +176,7 @@ func TestSettingsMigrationAndConfiguredHours(t *testing.T) {
 		t.Fatalf("legacy settings lost existing preferences or defaults: %+v", settings)
 	}
 	settings.DayStart, settings.EveningStart = "06:00", "02:00"
+	settings.SkyPalette, settings.Appearance = "lagoon", "dark"
 	settings.CloudSync, settings.BiometricLock = false, true
 	snapshot, err := s.SaveSettings(settings)
 	if err != nil {
@@ -203,6 +204,11 @@ func TestSettingsMigrationAndConfiguredHours(t *testing.T) {
 	}
 	if _, err := s.SetFeeling("2026-12-09", Clear, true); err != nil {
 		t.Fatal(err)
+	}
+	invalid := settings
+	invalid.SkyPalette = "unknown"
+	if _, err := s.SaveSettings(invalid); err == nil || s.Preferences() != settings {
+		t.Fatal("invalid palette replaced the saved sky")
 	}
 	settings.DayStart = "24:00"
 	if _, err := s.SaveSettings(settings); err == nil || s.Preferences().DayStart != "06:00" {

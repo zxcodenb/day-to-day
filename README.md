@@ -9,7 +9,9 @@
 - 按月浏览心情日历。昨天仍可改错字或标记做完；更早的记录只能追加带日期的回顾，或删除整天。
 - 记录结束天气和随笔；调整新一天与晚上的起点、字号及动画；按天导出 Markdown 或导出完整 JSON。
 - 可选用城市搜索或设备定位查询 Open-Meteo 天气。当地天气只作为心情建议，仍由你选择并写入。
-- iOS 提供主屏幕小组件（可直接标为做完）、系统本地通知、设备身份验证和长按 `+` 的设备端语音识别。
+- 在今天页面下拉即可打开往日日历。外观可跟随系统或选择浅色、深色。
+- iOS 提供主屏幕和锁屏小组件、系统本地通知、设备身份验证和长按 `+` 的设备端语音识别。轻点小组件里的待办即可标记做完。
+- 在「设置 → 支持包」预览按月生成的天空海报。支持包提供 PNG 导出、浅海与晚霞配色、更多贴纸和 App 图标。海报只包含日期和天空颜色，不含日记正文。
 - iOS 可在设置中使用自己的 iCloud 同步日记；也可关闭同步，只在本机保存。示例日记不会同步，不会替换自己的记录。
 
 ## 运行
@@ -39,7 +41,7 @@ go tool mygo build
 
 产物位于 `build/`。macOS 默认生成 `.app` 和 `.dmg`，默认采用临时签名。
 
-iOS 使用 Xcode 构建 WidgetKit 扩展，再由 MyGo 打包主应用：
+iOS 构建需要 Xcode 和 Node.js 22.12 或更新版本。构建脚本会将应用内的贴纸一并打包给小组件：
 
 ```sh
 sh scripts/build-ios.sh simulator
@@ -76,7 +78,7 @@ go test -race ./internal/journal
 go vet ./...
 node --check frontend/app.js
 node --check frontend/weather.js
-node --test tests/weather.test.mjs
+node --test tests/weather.test.mjs tests/sky.test.mjs
 ```
 
 ## GitHub Actions
@@ -90,7 +92,7 @@ git tag v0.1.0
 git push origin v0.1.0
 ```
 
-DMG 使用临时签名，未做 Apple 公证。CI 另行提供 ARM64 iOS 模拟器应用，不发布 iOS 设备版本。
+DMG 使用临时签名，未做 Apple 公证。CI 另行提供 ARM64 iOS 模拟器应用，不发布 iOS 设备版本。推送到 `qa/ios-parity-*` 分支时只构建 `ios-simulator-app`，可在 Actions 的 Artifacts 中下载。
 
 ## iOS 系统能力
 

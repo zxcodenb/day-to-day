@@ -427,6 +427,12 @@ func (s *Store) SaveSettings(settings Settings) (Snapshot, error) {
 }
 
 func validateSettings(settings Settings) error {
+	if settings.SkyPalette != "" && settings.SkyPalette != "lagoon" && settings.SkyPalette != "dusk" {
+		return errors.New("天空配色不正确")
+	}
+	if settings.Appearance != "" && settings.Appearance != "light" && settings.Appearance != "dark" {
+		return errors.New("外观设置不正确")
+	}
 	if settings.TextSize != "standard" && settings.TextSize != "large" {
 		return errors.New("字号设置不正确")
 	}

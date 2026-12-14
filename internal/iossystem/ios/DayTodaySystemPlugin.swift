@@ -38,7 +38,8 @@ final class DayTodaySystemPlugin: MyGoPlugin {
             reply(.success(nil))
         case "status":
             let version = (Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String) ?? ""
-            reply(.success(["speech": dictation.available, "unlocked": gate.unlocked, "version": version]))
+            reply(.success(["speech": dictation.available, "unlocked": gate.unlocked, "version": version,
+                            "appIcon": UIApplication.shared.alternateIconName ?? ""]))
         case "authenticate":
             let reason = args["reason"] as? String
             perform(reply) { await self.gate.authenticate(reason: reason) }
@@ -51,12 +52,19 @@ final class DayTodaySystemPlugin: MyGoPlugin {
         case "showJournalGate":
             gate.showJournalGate()
             reply(.success(nil))
-        case "setStatusBackdrop":
-            guard let dim = args["dim"] as? Bool else {
-                return reply(.failure(PluginFailure("InvalidArguments", "dim")))
-            }
-            gate.setStatusBackdrop(dim)
+        case "setAppearance":
+            let style = args["style"] as? String
+            PluginHost.window?.overrideUserInterfaceStyle = style == "dark" ? .dark : style == "light" ? .light : .unspecified
             reply(.success(nil))
+        case "setAppIcon":
+            guard let name = args["name"] as? String, ["", "Lagoon", "Dusk"].contains(name),
+                  UIApplication.shared.supportsAlternateIcons else {
+                return reply(.failure(PluginFailure("IconUnavailable", "这台设备暂不支持更换图标。")))
+            }
+            perform(reply) {
+                try await UIApplication.shared.setAlternateIconName(name.isEmpty ? nil : name)
+                return UIApplication.shared.alternateIconName ?? ""
+            }
         case "startDictation":
             perform(reply) {
                 await self.dictation.start()

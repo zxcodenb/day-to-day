@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"encoding/base64"
 	"errors"
 	"fmt"
 	"log"
@@ -161,6 +162,11 @@ func (j *Journal) SaveSettings(demo bool, settings journal.Settings) (journal.Sn
 		return s.SaveSettings(settings)
 	}
 	previous := s.Preferences()
+	if settings.SkyPalette != "" && settings.SkyPalette != previous.SkyPalette {
+		if err := j.requireSupporter(); err != nil {
+			return journal.Snapshot{}, err
+		}
+	}
 	changed := settings.BiometricLock != previous.BiometricLock
 	if changed && settings.BiometricLock {
 		if err := j.Unlock(context.Background()); err != nil {
@@ -211,16 +217,7 @@ func (j *Journal) Export(ctx context.Context, demo bool, format string) (string,
 	}
 	name := fmt.Sprintf("day-to-day-%s.%s", time.Now().Format(time.DateOnly), format)
 	if isIOS {
-		dir, err := os.MkdirTemp("", "daytoday-export-*")
-		if err != nil {
-			return "", err
-		}
-		defer os.RemoveAll(dir)
-		file := filepath.Join(dir, name)
-		if err := os.WriteFile(file, []byte(content), 0600); err != nil {
-			return "", err
-		}
-		return mygo.Dialog.SaveCopy(file, name)
+		return saveCopy(name, []byte(content))
 	}
 	path, err := mygo.Dialog.Save(mygo.SaveDialogOptions{
 		Parent: mygo.CallerWindow(ctx), Title: "导出日记",
@@ -234,6 +231,36 @@ func (j *Journal) Export(ctx context.Context, demo bool, format string) (string,
 		return "", err
 	}
 	return path, nil
+}
+
+func (j *Journal) ExportSkyPoster(month, png string) (string, error) {
+	if _, err := j.openForUser(false); err != nil {
+		return "", err
+	}
+	if err := j.requireSupporter(); err != nil {
+		return "", err
+	}
+	if _, err := time.Parse("2006-01", month); err != nil {
+		return "", errors.New("请选择要导出的月份")
+	}
+	data, err := base64.StdEncoding.DecodeString(png)
+	if err != nil || len(data) < 8 || string(data[:8]) != "\x89PNG\r\n\x1a\n" {
+		return "", errors.New("无法读取天空海报")
+	}
+	return saveCopy("day-to-day-sky-"+month+".png", data)
+}
+
+func saveCopy(name string, content []byte) (string, error) {
+	dir, err := os.MkdirTemp("", "daytoday-export-*")
+	if err != nil {
+		return "", err
+	}
+	defer os.RemoveAll(dir)
+	file := filepath.Join(dir, name)
+	if err := os.WriteFile(file, content, 0600); err != nil {
+		return "", err
+	}
+	return mygo.Dialog.SaveCopy(file, name)
 }
 
 func (j *Journal) desktopReminders() {

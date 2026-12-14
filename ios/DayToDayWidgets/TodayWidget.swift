@@ -34,6 +34,7 @@ private struct TodayEntry: TimelineEntry {
     let date: Date
     let day: WidgetDay?
     let cutoff: String
+    let skyPalette: String
     let locked: Bool
 
     init(_ date: Date, placeholder: Bool = false) {
@@ -42,6 +43,7 @@ private struct TodayEntry: TimelineEntry {
         day = journal?.day
         locked = journal?.locked ?? false
         cutoff = journal?.cutoff ?? "04:00"
+        skyPalette = journal?.skyPalette ?? ""
     }
 }
 
@@ -119,10 +121,13 @@ private struct TodayWidgetView: View {
     @Environment(\.widgetFamily) private var family
     let entry: TodayEntry
     private var weather: WeatherLook { .forMood(entry.day?.feeling ?? "sunny") }
+    private var accessory: Bool { family == .accessoryRectangular || family == .accessoryCircular || family == .accessoryInline }
 
     var body: some View {
         Group {
-            if entry.locked {
+            if accessory {
+                accessoryView
+            } else if entry.locked {
                 VStack(alignment: .leading, spacing: 9) {
                     Image(systemName: "lock")
                     Text("日记已锁定").font(.headline)
@@ -138,11 +143,41 @@ private struct TodayWidgetView: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .padding(family == .systemSmall ? 17 : 18)
-        .foregroundStyle(ink)
+        .padding(accessory ? 0 : 18)
+        .foregroundStyle(accessory ? Color.primary : ink)
         .privacySensitive()
         .widgetURL(URL(string: "daytoday://today"))
-        .containerBackground(for: .widget) { sky }
+        .containerBackground(for: .widget) { if !accessory { sky } }
+    }
+
+    @ViewBuilder private var accessoryView: some View {
+        if entry.locked {
+            Label("日记已锁定", systemImage: "lock")
+        } else if let day = entry.day, !day.feeling.isEmpty {
+            let next = day.items.first { !$0.done }
+            if family == .accessoryInline {
+                Label(next.map(taskText) ?? weather.title, systemImage: weather.image)
+            } else if family == .accessoryCircular {
+                if let next {
+                    Button(intent: FinishJournalItem(date: day.date, itemID: next.id)) {
+                        Image(systemName: "checkmark.circle").font(.title)
+                    }.accessibilityLabel("将\(next.text)标为做完")
+                } else {
+                    Image(systemName: weather.image).font(.title).accessibilityLabel(weather.title)
+                }
+            } else {
+                VStack(alignment: .leading) {
+                    Label(weather.title, systemImage: weather.image).font(.caption)
+                    if let next {
+                        Button(intent: FinishJournalItem(date: day.date, itemID: next.id)) {
+                            Label(taskText(next), systemImage: "circle").lineLimit(2)
+                        }.buttonStyle(.plain).accessibilityLabel("将\(next.text)标为做完")
+                    }
+                }
+            }
+        } else {
+            Label("今天的心情", systemImage: "sun.max")
+        }
     }
 
     private var sky: some View {
@@ -151,8 +186,14 @@ private struct TodayWidgetView: View {
         return ZStack {
             paper
             if !entry.locked {
-                LinearGradient(colors: [color(weather.left), color(right)], startPoint: .bottomLeading, endPoint: .bottomTrailing)
-                    .mask(LinearGradient(stops: [.init(color: .clear, location: 0.24), .init(color: .black, location: 1)], startPoint: .top, endPoint: .bottom))
+                ZStack {
+                    LinearGradient(colors: [color(weather.left), color(right)], startPoint: .leading, endPoint: .trailing)
+                    if !entry.skyPalette.isEmpty {
+                        let lagoon = entry.skyPalette == "lagoon"
+                        LinearGradient(colors: [color(lagoon ? 0x63C7CC : 0xB98EE6), color(lagoon ? 0x65A9EB : 0xFA926E)], startPoint: .leading, endPoint: .trailing).opacity(0.44)
+                    }
+                }
+                .mask(LinearGradient(stops: [.init(color: .clear, location: 0.26), .init(color: .black, location: 1)], startPoint: .top, endPoint: .bottom))
             }
         }
     }
@@ -169,7 +210,7 @@ private struct TodayWidgetView: View {
         let done = plans.reduce(0) { $0 + ($1.done ? 1 : 0) }
         let next = plans.first { !$0.done } ?? day.items.first { !$0.done }
         return VStack(alignment: .leading, spacing: 6) {
-            Image(systemName: weather.image).font(.system(size: 22, weight: .medium))
+            Image(systemName: weather.image).font(.system(size: 20, weight: .medium)).accessibilityHidden(true)
             (Text("今天是").foregroundColor(ink.opacity(0.55)) + Text(weather.title))
                 .font(.system(size: 16, weight: .bold))
             Spacer(minLength: 6)
@@ -193,7 +234,8 @@ private struct TodayWidgetView: View {
         return VStack(alignment: .leading, spacing: 6) {
             Text(dateLabel("M月d日 EEEE")).font(.system(size: 11, weight: .medium)).foregroundStyle(ink.opacity(0.66))
             SentenceFlow {
-                (Text("今天心情是").foregroundColor(ink.opacity(0.55)) + Text(Image(systemName: weather.image)) + Text(weather.title + "。"))
+                (Text("今天是").foregroundColor(ink.opacity(0.55)) + Text(Image(systemName: weather.image)).font(.system(size: 12)) + Text(weather.title) + Text("。").foregroundColor(ink.opacity(0.55)))
+                    .accessibilityLabel("今天是\(weather.title)。")
                 if !pendingPlans.isEmpty {
                     Text("还有：").foregroundStyle(ink.opacity(0.55))
                     itemButtons(pendingPlans, date: day.date)
@@ -203,22 +245,24 @@ private struct TodayWidgetView: View {
                     itemButtons(pendingReminders, date: day.date)
                 }
             }
-            .font(.system(size: 15, weight: .bold))
+            .font(.system(size: 16, weight: .bold))
             .frame(maxHeight: 86, alignment: .topLeading)
             .clipped()
             Spacer(minLength: 0)
             if !completed.isEmpty {
-                (Text(Image(systemName: "checkmark.circle.fill")).foregroundColor(.green) + Text(" 做完的：") + Text(completed.map(\.text).joined(separator: "、")).strikethrough())
+                let names = completed.map(\.text).joined(separator: "、")
+                (Text(Image("sticker-check")) + Text(" 做完的：") + Text(names).strikethrough())
                     .font(.system(size: 11, weight: .medium)).foregroundStyle(ink.opacity(0.66)).lineLimit(1)
+                    .accessibilityLabel("做完的：\(names)")
             }
         }
     }
 
     private func itemButtons(_ items: [WidgetItem], date: String) -> some View {
-        ForEach(Array(items.prefix(5).enumerated()), id: \.element.id) { index, item in
+        ForEach(items.prefix(5)) { item in
             Button(intent: FinishJournalItem(date: date, itemID: item.id)) {
-                let suffix = index < items.count - 1 ? "、" : "。"
-                (Text(Image(systemName: itemIcon(item.sticker))).foregroundColor(ink.opacity(0.75)) + Text(" " + taskText(item) + suffix))
+                let suffix = item.id == items.last?.id ? "。" : "、"
+                (Text(Image("sticker-" + itemIcon(item.sticker))) + Text(" " + taskText(item)) + Text(suffix).foregroundColor(ink.opacity(0.55)))
                     .lineLimit(2).multilineTextAlignment(.leading)
             }
             .buttonStyle(.plain)
@@ -232,17 +276,10 @@ private struct TodayWidgetView: View {
 
     private func itemIcon(_ sticker: String) -> String {
         switch sticker {
-        case "phone": "iphone"
-        case "shoe": "shoe"
-        case "gift": "gift"
-        case "tooth": "cross.case"
-        case "laptop": "laptopcomputer"
-        case "book": "book"
-        case "home": "house"
-        case "coffee", "cup": "cup.and.saucer"
-        case "heart": "heart"
-        case "music": "music.note"
-        default: "sparkle"
+        case "coffee": "cup"
+        case "bowl": "fork"
+        case "", "sparkles": "sparkle"
+        default: sticker
         }
     }
 }
@@ -253,7 +290,7 @@ struct DayToDayWidgets: Widget {
         StaticConfiguration(kind: widgetKind, provider: TodayProvider()) { TodayWidgetView(entry: $0) }
             .configurationDisplayName("Day to Day")
             .description("看一眼今天的心情和想做的事，直接标记完成。")
-            .supportedFamilies([.systemSmall, .systemMedium])
+            .supportedFamilies([.systemSmall, .systemMedium, .accessoryRectangular, .accessoryCircular, .accessoryInline])
             .contentMarginsDisabled()
     }
 }

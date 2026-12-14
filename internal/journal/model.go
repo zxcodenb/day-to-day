@@ -59,6 +59,8 @@ type Day struct {
 
 type Settings struct {
 	TextSize      string `json:"textSize"`
+	SkyPalette    string `json:"skyPalette,omitempty"`
+	Appearance    string `json:"appearance,omitempty"`
 	ReducedMotion bool   `json:"reducedMotion"`
 	Notifications bool   `json:"notifications"`
 	DayStart      string `json:"dayStart"`

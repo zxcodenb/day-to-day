@@ -22,4 +22,8 @@ xcodebuild -project ios/DayToDayWidgets.xcodeproj -scheme DayToDayWidgets \
     "MARKETING_VERSION=$version" "CURRENT_PROJECT_VERSION=$build_number" \
     "PRODUCT_BUNDLE_IDENTIFIER=$identifier.widgets" \
     CODE_SIGNING_ALLOWED=NO build
+catalog="$root/build/widget-$sdk/Stickers.xcassets"
+node scripts/widget-stickers.mjs "$catalog"
+xcrun --sdk "$sdk" actool "$catalog" --compile "$root/build/ios-widget/DayToDayWidgets.appex" \
+    --platform "$sdk" --target-device iphone --target-device ipad --minimum-deployment-target 17.0
 exec go tool mygo build -platform "$platform" -o build/mobile

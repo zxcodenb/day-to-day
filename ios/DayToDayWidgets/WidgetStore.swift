@@ -22,6 +22,7 @@ struct WidgetJournal: Decodable {
 
     private struct Settings: Decodable {
         var dayStart: String?
+        var skyPalette: String?
         var biometricLock: Bool?
     }
 
@@ -35,12 +36,14 @@ struct WidgetJournal: Decodable {
     static let clock = CodingUserInfoKey(rawValue: "journalClock")!
     let day: WidgetDay?
     let cutoff: String
+    let skyPalette: String
     let locked: Bool
 
     init(from decoder: Decoder) throws {
         let root = try decoder.container(keyedBy: Keys.self)
         let settings = try root.decode(Settings.self, forKey: .settings)
         cutoff = settings.dayStart ?? "04:00"
+        skyPalette = settings.skyPalette ?? ""
         locked = settings.biometricLock == true
         if locked {
             day = nil

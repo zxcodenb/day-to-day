@@ -2,6 +2,7 @@ import { WEATHER_MOODS, currentWeatherLocation, fetchCurrentWeather, isWeatherLo
 import { css, palette, swatch, isDark } from './assets/color.js';
 import { GLYPHS, STICKERS as ART_STICKERS } from './assets/art.js';
 import { makeSky } from './assets/sky.js';
+import { drawSkyPoster } from './sky-poster.js';
 
 const $ = (selector, root = document) => root.querySelector(selector);
 const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
@@ -48,7 +49,9 @@ const initialParameters = new URLSearchParams(location.search);
 const hasBridge = typeof window.mygo?.call === 'function';
 const call = (method, ...args) => window.mygo.call(`Journal.${method}`, ...args);
 const isIOS = () => window.mygo?.platform === 'ios' || nativeStatus?.ios === true;
-const DEFAULT_SETTINGS = { textSize: 'standard', reducedMotion: false, notifications: false, dayStart: '04:00', eveningStart: '21:00', cloudSync: true, biometricLock: false };
+const DEFAULT_SETTINGS = { textSize: 'standard', appearance: '', skyPalette: '', reducedMotion: false, notifications: false, dayStart: '04:00', eveningStart: '21:00', cloudSync: true, biometricLock: false };
+const systemDark = matchMedia('(prefers-color-scheme: dark)');
+const SKY_STYLES = [['', '晴光'], ['lagoon', '浅海'], ['dusk', '晚霞']];
 const EMPTY_ITEMS = [];
 const EMPTY_DAY = { items: EMPTY_ITEMS, reflections: EMPTY_ITEMS };
 const textWords = typeof Intl.Segmenter === 'function' ? new Intl.Segmenter('zh-CN', { granularity: 'word' }) : null;
@@ -218,8 +221,8 @@ function dateText(key, long = true) {
   return `${d.getMonth() + 1}月${d.getDate()}日${long ? ` 星期${weekday}` : ''}`;
 }
 function suggestedFeeling(date) { return !demo && date === today ? liveWeather?.feeling : undefined; }
-function horizontalSky(leading, trailing) {
-  const left = palette(leading), right = trailing === leading ? left : palette(trailing);
+function horizontalSky(leading, trailing, style = state.settings.skyPalette) {
+  const left = palette(leading, style), right = trailing === leading ? left : palette(trailing, style);
   return `linear-gradient(90deg, ${css(left.leftDeep)}, ${css(left.glow)} 42%, ${css(right.rightDeep)})`;
 }
 function ensureSky(feeling, ending, reach = .28) {
@@ -227,16 +230,17 @@ function ensureSky(feeling, ending, reach = .28) {
   const trailing = weatherInfo(ending) ? ending : mood;
   const time = localTime ? Number(localTime.slice(0, 2)) + Number(localTime.slice(3)) / 60 : undefined;
   const reduced = document.body.classList.contains('reduced-motion');
+  const style = state.settings.skyPalette;
   if (sky === undefined) {
-    sky = makeSky($('#sky'), { leading: mood, trailing, reach, hour: time, live: !reduced, grain: .014 });
+    sky = makeSky($('#sky'), { leading: mood, trailing, style, reach, hour: time, live: !reduced, grain: .014 });
     $('#sky').hidden = !sky;
     $('#sky-fallback').hidden = !!sky;
   } else if (sky) {
     sky.live = !reduced;
-    sky.set({ leading: mood, trailing, reach, hour: time, instant: reduced });
+    sky.set({ leading: mood, trailing, style, reach, hour: time, instant: reduced });
   }
   if (!sky) {
-    const paint = `${mood}/${trailing}`;
+    const paint = `${mood}/${trailing}/${style}`;
     const fallback = $('#sky-fallback');
     if (paint !== skyPaint) { fallback.style.setProperty('--sky-paint', horizontalSky(mood, trailing)); skyPaint = paint; }
     fallback.style.setProperty('--sky-top', `${(1 - reach) * 100}%`);
@@ -248,6 +252,13 @@ function showToast(text) {
   toastTimer = setTimeout(() => { box.classList.remove('visible'); box.textContent = ''; }, 2350);
 }
 function applySettings() {
+  if (isIOS() && document.body.dataset.appearance !== state.settings.appearance) {
+    document.body.dataset.appearance = state.settings.appearance;
+    void call('SetAppearance', state.settings.appearance).catch(error => showToast(error.message));
+  }
+  const dark = state.settings.appearance ? state.settings.appearance === 'dark' : systemDark.matches;
+  document.documentElement.classList.toggle('dark', dark);
+  $('meta[name="theme-color"]').content = dark ? '#191815' : '#fbf7f0';
   document.body.classList.toggle('large-text', state.settings.textSize === 'large');
   document.body.classList.toggle('reduced-motion', !!state.settings.reducedMotion || matchMedia('(prefers-reduced-motion: reduce)').matches);
 }
@@ -440,7 +451,7 @@ function renderMoodSentence(date, feeling) {
 function appendPhrase(sentence, items, label, renderItem, add = null) {
   sentence.append(' ', el('span', { class: 'lead phrase-label', text: label }));
   for (let i = 0; i < items.length; i++) {
-    if (i) sentence.append(el('span', { class: 'punct', text: '、' }));
+    if (i) sentence.append(el('span', { class: 'punct separator', text: '、' }));
     sentence.append(renderItem(items[i]));
   }
   const stop = el('span', { class: 'punct', text: '。' });
@@ -588,7 +599,7 @@ function renderCalendar(main) {
       const day = state.days[key];
       const isToday = key === today;
       const button = el('button', { type: 'button', class: `calendar-day${day?.feeling ? '' : ' empty'}${isToday ? ' today' : ''}${day?.feeling && isDark(day.feeling) ? ' dark' : ''}`, text: String(n), 'aria-label': `${dateText(key)}${day?.feeling ? `，${weatherInfo(day.feeling)?.name}` : '，没有记录'}`, 'aria-current': isToday ? 'date' : null });
-      if (day?.feeling && weatherInfo(day.feeling)) button.style.background = swatch(day.feeling, day.ending);
+      if (day?.feeling && weatherInfo(day.feeling)) button.style.background = swatch(day.feeling, day.ending, state.settings.skyPalette);
       button.addEventListener('click', () => { viewDate = key; calendarMode = false; renderMain(); $('#main').scrollTop = 0; window.scrollTo({ top: 0, behavior: 'smooth' }); });
       grid.append(button);
     }
@@ -618,13 +629,10 @@ function accept(result, { reset = false } = {}) {
   applySettings();
   return true;
 }
-function setSheetBackdrop(dim) {
-  if (isIOS()) void call('SetSheetBackdrop', dim).catch(error => console.warn(error));
-}
 function setJournalInert(inert) {
   $('#main').inert = $('#toolbar').inert = $('#bottom-actions').inert = inert;
 }
-function closeSheet({ restore = true, keepBackdrop = false } = {}) {
+function closeSheet({ restore = true } = {}) {
   if (!openModal) return;
   const { onClose } = openModal;
   openModal = null;
@@ -633,14 +641,13 @@ function closeSheet({ restore = true, keepBackdrop = false } = {}) {
   $('#sheet').replaceChildren();
   document.body.classList.remove('modal-open');
   setJournalInert(false);
-  if (!keepBackdrop) setSheetBackdrop(false);
   if (restore && lastFocus?.isConnected) lastFocus.focus({ preventScroll: true });
   onClose?.();
 }
 function openSheet({ title, className = '', render, onClose, focusInput = false }) {
   if (!state || $('#journal-content').hidden) return;
   const replacing = !!openModal;
-  if (replacing) closeSheet({ restore: false, keepBackdrop: true });
+  if (replacing) closeSheet({ restore: false });
   else lastFocus = document.activeElement;
   const overlay = $('#overlay'), sheet = $('#sheet');
   sheet.className = `sheet ${className}`.trim();
@@ -652,9 +659,9 @@ function openSheet({ title, className = '', render, onClose, focusInput = false 
   sheet.scrollTop = 0;
   document.body.classList.add('modal-open');
   setJournalInert(true);
-  if (!replacing) setSheetBackdrop(true);
   const input = focusInput && $('textarea, input:not([type="time"])', sheet);
   (input || sheet).focus({ preventScroll: true });
+  if (input) input.scrollIntoView({ block: 'nearest' });
 }
 function openWeatherSheet(date, ending) {
   if (date !== today) return;
@@ -666,7 +673,7 @@ function openWeatherSheet(date, ending) {
     const grid = el('div', { class: `weather-grid${selected ? ' has-selection' : ''}`, role: 'radiogroup', 'aria-label': ending ? '选择结束时的心情' : '选择今天的心情' });
     for (const weather of WEATHER_MOODS) {
       const option = el('button', { class: 'weather-option', type: 'button', role: 'radio', 'aria-checked': String(weather.id === selected) });
-      const color = weather.id === 'sunny' ? 'linear-gradient(145deg,#ffd766,#ffae7a)' : swatch(weather.id);
+      const color = swatch(weather.id, undefined, state.settings.skyPalette);
       const sw = el('span', { class: 'weather-swatch', style: `background:${color}` });
       if (isDark(weather.id)) sw.style.color = '#fff';
       sw.append(icon(weather.glyph, 'gly', .78));
@@ -1018,18 +1025,16 @@ function settingsAction(label, action, glyph = 'arrowRight') {
 }
 function openSettings() {
   openSheet({ title: '设置', className: 'form-sheet settings-sheet', render(sheet) {
-    const select = el('select', { 'aria-label': '文字大小' });
-    for (const [value, label] of [['standard', '标准'], ['large', '大字']]) select.append(el('option', { value, text: label }));
-    select.value = state.settings.textSize;
-    select.addEventListener('change', async () => {
-      const previous = state.settings.textSize;
-      select.disabled = true;
-      try { await saveSettings({ textSize: select.value }); }
-      catch (error) { select.value = previous; showToast(error.message); }
-      finally { select.disabled = false; }
-    });
-    const size = el('label', { class: 'field-row' }, [el('span', { text: '文字大小' }), select]);
-    sheet.append(settingsSection('外观', [size, settingsSwitch('减少动态效果', state.settings.reducedMotion, value => saveSettings({ reducedMotion: value }))]),
+    if (isIOS()) {
+      const pack = settingsAction('支持包', openSupporterSheet, 'heart');
+      pack.dataset.supporter = '';
+      sheet.append(pack);
+    }
+    sheet.append(settingsSection('外观', [
+      settingsChoice('明暗', 'appearance', [['', '跟随系统'], ['light', '浅色'], ['dark', '深色']]),
+      settingsChoice('文字大小', 'textSize', [['standard', '标准'], ['large', '大字']]),
+      settingsSwitch('减少动态效果', state.settings.reducedMotion, value => saveSettings({ reducedMotion: value })),
+    ]),
       settingsSection('时间', [settingsTime('新的一天开始于', 'dayStart'), settingsTime('晚上开始于', 'eveningStart'),
         el('p', { class: 'section-detail', text: '晚上可记下结束时的心情。新的一天开始后，今天会移到「以前」。' })]));
     if (hasBridge && !demo) sheet.append(settingsSection('通知', [settingsSwitch('提醒通知', state.settings.notifications, async value => {
@@ -1049,15 +1054,26 @@ function openSettings() {
     const examples = [settingsAction(demo ? '打开我的日记' : '查看截图示例', switchJournalMode)];
     if (!isIOS()) examples.push(settingsAction('小组件预览', () => { closeSheet({ restore: false }); widgetMode = true; calendarMode = false; renderMain(); window.scrollTo(0, 0); }, 'grid'));
     sheet.append(settingsSection('示例', examples));
-    const help = [];
-    if (isIOS()) help.push(settingsAction(nativeStatus?.supporter?.owned ? '支持包 · 已拥有' : '支持包', openSupporterSheet, 'heart'));
-    help.push(settingsLink('支持', 'https://daytoday.muhraufan.com/zh/support/'), settingsLink('隐私政策', 'https://daytoday.muhraufan.com/zh/privacy/'));
+    const help = [settingsLink('支持', 'https://daytoday.muhraufan.com/zh/support/'), settingsLink('隐私政策', 'https://daytoday.muhraufan.com/zh/privacy/')];
     sheet.append(settingsSection('关于 Day to Day', help), el('p', { class: 'settings-footer', 'data-app-version': true, text: `Day to Day · ${nativeStatus?.version || '0.1.0'}` }));
   }});
   if (isIOS()) void refresh({ reload: false });
 }
 function settingsLink(label, href) {
   return el('a', { class: 'settings-action', href, target: '_blank', rel: 'noopener noreferrer' }, [el('span', { text: label }), icon('arrowRight')]);
+}
+function settingsChoice(label, field, options) {
+  const select = el('select', { 'aria-label': label });
+  for (const [value, text] of options) select.append(el('option', { value, text }));
+  select.value = state.settings[field];
+  select.addEventListener('change', async () => {
+    const previous = state.settings[field];
+    select.disabled = true;
+    try { await saveSettings({ [field]: select.value }); }
+    catch (error) { select.value = previous; showToast(error.message); }
+    finally { select.disabled = false; }
+  });
+  return el('label', { class: 'field-row' }, [el('span', { text: label }), select]);
 }
 function settingsTime(label, field) {
   const input = el('input', { type: 'time', required: true, 'aria-label': label });
@@ -1105,6 +1121,8 @@ function cloudStatusText() {
   }[nativeStatus?.cloud] || '正在检查 iCloud…';
 }
 function refreshSettingsStatus() {
+  const pack = $('[data-supporter] span');
+  if (pack) pack.textContent = nativeStatus?.supporter?.owned ? '支持包 · 已拥有' : '支持包';
   const cloud = $('[data-cloud-status]');
   if (cloud) cloud.textContent = cloudStatusText();
   const version = $('[data-app-version]');
@@ -1143,29 +1161,92 @@ function openSupporterSheet() {
   if (!isIOS()) return;
   openSheet({ title: '支持包', className: 'form-sheet', render(sheet) {
     const status = el('p', { class: 'section-detail', role: 'status' });
-    const buy = el('button', { type: 'button', class: 'primary-button' });
+    const buy = el('button', { type: 'button', class: 'primary-button', text: '购买支持包' });
     const restore = el('button', { type: 'button', class: 'secondary-button', text: '恢复购买' });
+    const samples = el('div', { class: 'supporter-samples', 'aria-hidden': 'true' }, SUPPORTER_STICKERS.map(([key]) => sticker(key)));
+    const controls = el('div');
     const draw = message => {
       const supporter = nativeStatus?.supporter;
-      buy.hidden = !!supporter?.owned;
+      const owned = !!supporter?.owned;
+      buy.hidden = restore.hidden = owned;
       buy.disabled = !supporter?.available;
       buy.textContent = supporter?.price ? `购买支持包 · ${supporter.price}` : '购买支持包';
       restore.disabled = false;
-      status.textContent = message || (supporter?.owned ? '已拥有支持包。' : supporter?.available ? '' : 'App Store 目前未提供支持包。');
+      status.textContent = message || (owned ? '已拥有支持包。' : supporter?.available ? '一次购买，无需订阅。' : 'App Store 目前未提供支持包。');
+      controls.replaceChildren(settingsAction(owned ? '天空海报' : '预览天空海报', openPosterSheet, 'calendar'));
+      const palettes = el('div', { class: 'sky-choices' });
+      const icons = el('div', { class: 'sky-choices' });
+      for (const [style, title] of SKY_STYLES) {
+        const gradient = horizontalSky('sunny', 'sunny', style);
+        const name = style ? style[0].toUpperCase() + style.slice(1) : '';
+        const choice = (group, current, action, pic) => {
+          const button = el('button', { type: 'button', 'aria-pressed': String(current), disabled: !!style && !owned }, [pic, title]);
+          button.addEventListener('click', async () => {
+            if (current) return;
+            for (const control of group.children) control.disabled = true;
+            try { await action(); if (status.isConnected) draw(); }
+            catch (error) { if (status.isConnected) draw(error.message); }
+          });
+          group.append(button);
+        };
+        choice(palettes, state.settings.skyPalette === style, () => saveSettings({ skyPalette: style }), el('span', { style: `background:${gradient}` }));
+        choice(icons, nativeStatus.appIcon === name, async () => {
+          const appIcon = await call('SetAppIcon', name);
+          if (nativeStatus) nativeStatus.appIcon = appIcon;
+        }, el('span', { class: 'icon-sample', style: `background:linear-gradient(#fbf7f0 40%, transparent 45%),${gradient}` }, icon('sun')));
+      }
+      controls.append(settingsSection('天空配色', [palettes]), settingsSection('App 图标', [icons]));
     };
-    const store = async restoring => {
+    const request = async method => {
       buy.disabled = restore.disabled = true;
-      status.textContent = restoring ? '正在检查购买记录…' : '正在打开 App Store…';
+      status.textContent = method === 'PurchaseSupporter' ? '正在打开 App Store…' : '正在检查购买记录…';
       try {
-        const supporter = await call(restoring ? 'RestoreSupporter' : 'PurchaseSupporter');
-        if (nativeStatus) nativeStatus = { ...nativeStatus, supporter };
-        if (status.isConnected) draw(supporter.owned ? '已拥有支持包。' : restoring ? '没有找到可恢复的支持包。' : '购买尚未完成。');
+        const supporter = await call(method);
+        if (!status.isConnected) return;
+        nativeStatus.supporter = supporter;
+        if (supporter.owned || method === 'SupporterStatus') draw();
+        else draw(method === 'RestoreSupporter' ? '没有找到可恢复的支持包。' : '购买尚未完成。');
       } catch (error) { if (status.isConnected) draw(error.message); }
     };
-    buy.addEventListener('click', () => store(false)); restore.addEventListener('click', () => store(true));
-    const samples = el('div', { class: 'supporter-samples', 'aria-hidden': 'true' }, ['bike', 'game', 'broom', 'parcel'].map(key => sticker(key)));
-    sheet.append(el('p', { class: 'section-detail', text: '支持 Day to Day，并解锁额外的贴纸。写日记和阅读过去的日子始终免费。' }),
-      samples, status, el('div', { class: 'sheet-actions' }, [restore, buy]));
+    buy.addEventListener('click', () => request('PurchaseSupporter'));
+    restore.addEventListener('click', () => request('RestoreSupporter'));
+    sheet.append(el('p', { class: 'section-detail', text: '解锁天空海报、更多天空配色、贴纸和 App 图标。写日记和阅读过去的日子始终免费。' }),
+      samples, controls, status, el('div', { class: 'sheet-actions' }, [restore, buy]));
+    draw();
+    void request('SupporterStatus');
+  }});
+}
+function openPosterSheet() {
+  const owned = !!nativeStatus?.supporter?.owned;
+  openSheet({ title: owned ? '天空海报' : '天空海报预览', className: 'form-sheet', render(sheet) {
+    const months = new Set(Object.keys(state.days).filter(date => date <= today && state.days[date].feeling).map(date => date.slice(0, 7)));
+    if (!months.size) months.add(today.slice(0, 7));
+    const select = el('select', { 'aria-label': '海报月份' });
+    for (const month of [...months].sort().reverse()) select.append(el('option', { value: month, text: monthName(parseDate(`${month}-01`)) }));
+    if (viewDate && months.has(viewDate.slice(0, 7))) select.value = viewDate.slice(0, 7);
+    const canvas = el('canvas', { class: 'sky-poster', width: 840, height: 1120, role: 'img', 'aria-label': '每个日子的心情颜色' });
+    const paletteBar = el('div', { class: 'segmented', role: 'group', 'aria-label': '海报配色' });
+    let style = state.settings.skyPalette;
+    const draw = () => {
+      drawSkyPoster(canvas, select.value, state.days, today, style);
+      for (const button of paletteBar.children) button.setAttribute('aria-pressed', String(button.value === style));
+    };
+    for (const [value, text] of SKY_STYLES) paletteBar.append(el('button', { type: 'button', value, text, onClick: () => { style = value; draw(); } }));
+    select.addEventListener('change', draw);
+    const save = el('button', { type: 'button', class: 'primary-button', text: '导出 PNG', hidden: !owned, onClick: async () => {
+      save.disabled = true;
+      try {
+        const poster = el('canvas', { width: 2100, height: 2800 });
+        drawSkyPoster(poster, select.value, state.days, today, style);
+        const png = poster.toDataURL('image/png').split(',')[1];
+        poster.width = poster.height = 0;
+        if (await call('ExportSkyPoster', select.value, png)) showToast('海报已导出');
+      } catch (error) { showToast(error.message); }
+      finally { save.disabled = false; }
+    } });
+    sheet.append(el('label', { class: 'field-row' }, [demo ? '示例月份' : '月份', select]), canvas, paletteBar,
+      el('p', { class: 'section-detail', text: '仅包含日期和天空颜色，保留没有写下的留白。' }),
+      el('div', { class: 'sheet-actions' }, [el('button', { type: 'button', class: 'secondary-button', text: '返回支持包', onClick: openSupporterSheet }), save]));
     draw();
   }});
 }
@@ -1287,6 +1368,18 @@ function initialize() {
     const saved = JSON.parse(localStorage.getItem(WEATHER_LOCATION_KEY));
     if (isWeatherLocation(saved)) weatherLocation = saved;
   } catch { /* The journal still opens if the independent weather preference was damaged. */ }
+  systemDark.addEventListener('change', () => { if (state) applySettings(); });
+  let pull;
+  document.addEventListener('touchstart', event => {
+    pull = event.touches.length === 1 && !openModal && !calendarMode && !widgetMode && viewDate === today && window.scrollY <= 0 && !event.target.closest('button, [role="button"], input, textarea, select') ? event.touches[0] : null;
+  }, { passive: true });
+  document.addEventListener('touchend', event => {
+    if (!pull) return;
+    const end = event.changedTouches[0];
+    if (end.clientY - pull.clientY > 76 && Math.abs(end.clientX - pull.clientX) < 48 && !openModal && !calendarMode) toggleCalendar();
+    pull = null;
+  }, { passive: true });
+  document.addEventListener('touchcancel', () => { pull = null; }, { passive: true });
   $('#calendar-toggle').append(icon('calendar'));
   $('#settings-toggle').append(icon('sliders'));
   $('#calendar-toggle').addEventListener('click', toggleCalendar);

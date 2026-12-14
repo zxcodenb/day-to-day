@@ -10,8 +10,6 @@ final class DayTodayJournalGate: NSObject {
     private var gateReady = false
     private var authentication: LAContext?
     private var cover: UIView?
-    private var backdrop: UIView?
-    private var dimStatusBar = false
     private(set) var unlocked = false
 
     init(active: Bool) {
@@ -50,36 +48,6 @@ final class DayTodayJournalGate: NSObject {
         guard !backgrounded, !unlocked else { return }
         gateReady = true
         updateCover()
-    }
-
-    func setStatusBackdrop(_ dim: Bool) {
-        dimStatusBar = dim
-        updateBackdrop()
-    }
-
-    private func updateBackdrop() {
-        guard dimStatusBar, let window = PluginHost.window else {
-            backdrop?.removeFromSuperview()
-            return
-        }
-        if backdrop?.superview === window { return }
-        let shade = backdrop ?? UIView()
-        shade.removeFromSuperview()
-        shade.isUserInteractionEnabled = false
-        shade.backgroundColor = .black.withAlphaComponent(0.23)
-        shade.translatesAutoresizingMaskIntoConstraints = false
-        if let cover, cover.superview === window {
-            window.insertSubview(shade, belowSubview: cover)
-        } else {
-            window.addSubview(shade)
-        }
-        NSLayoutConstraint.activate([
-            shade.topAnchor.constraint(equalTo: window.topAnchor),
-            shade.bottomAnchor.constraint(equalTo: window.safeAreaLayoutGuide.topAnchor),
-            shade.leadingAnchor.constraint(equalTo: window.leadingAnchor),
-            shade.trailingAnchor.constraint(equalTo: window.trailingAnchor)
-        ])
-        backdrop = shade
     }
 
     func authenticate(reason: String?) async -> Bool {
@@ -131,7 +99,6 @@ final class DayTodayJournalGate: NSObject {
         guard isJournalLifecycle(notification) else { return }
         active = true
         backgrounded = false
-        updateBackdrop()
         updateCover()
     }
 

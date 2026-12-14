@@ -212,8 +212,9 @@ const ease = (t) => (t < 0.5 ? 2 * t * t : 1 - (-2 * t + 2) ** 2 / 2);
 
 /** A day's sky. `set({ leading, trailing, reach, hour })` changes it; colours fade over 600 ms. */
 export class Sky extends Surface {
-  constructor(canvas, { leading = "sunny", trailing, reach = 1, hour, live = true, grain = 0.045 } = {}) {
+  constructor(canvas, { leading = "sunny", trailing, style = "", reach = 1, hour, live = true, grain = 0.045 } = {}) {
     super(canvas, SKY_FRAG, { maxDpr: 2 });
+    this.style = style;
     this.live = live;
     this.grain = grain;
     this.leading = leading;
@@ -236,13 +237,14 @@ export class Sky extends Surface {
   updateColors() {
     const tone = this.hour == null ? null : toneAt(this.hour);
     let offset = 0;
-    for (const color of meshColors(this.leading, this.trailing)) {
+    for (const color of meshColors(this.leading, this.trailing, this.style)) {
       this.to.set(toLab(tone ? toned(color, tone) : color), offset);
       offset += 3;
     }
   }
-  set({ leading, trailing, reach, hour, alpha, instant } = {}) {
+  set({ leading, trailing, style, reach, hour, alpha, instant } = {}) {
     let colours = false;
+    if (style !== undefined && style !== this.style) { this.style = style; colours = true; }
     if (leading && leading !== this.leading) { this.leading = leading; colours = true; }
     if (trailing !== undefined) {
       const t = trailing ?? this.leading;
