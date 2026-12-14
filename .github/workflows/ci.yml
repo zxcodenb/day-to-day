@@ -80,6 +80,16 @@ jobs:
           name: ios-simulator-app
           path: ${{ runner.temp }}/day-to-day-ios-simulator.zip
           retention-days: 14
+      - name: Test StoreKit and Files on iPhone Simulator
+        if: startsWith(github.ref, 'refs/heads/qa/ios-parity-')
+        run: bash scripts/test-ios.sh
+      - name: Upload simulator screenshots
+        if: always() && startsWith(github.ref, 'refs/heads/qa/ios-parity-')
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: ios-simulator-screenshots
+          path: build/ios-test/*/attachments
+          retention-days: 14
 
   release:
     name: Publish GitHub Release
