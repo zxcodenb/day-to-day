@@ -71,7 +71,7 @@ func (j *Journal) Load(demo bool) (journal.Snapshot, error) {
 			j.needsVisit.Store(true)
 			return journal.Snapshot{}, err
 		}
-		j.reconcileDevice(s, true)
+		j.scheduleNativeWork()
 		j.scheduleCloudWork()
 	}
 	return s.Reload()

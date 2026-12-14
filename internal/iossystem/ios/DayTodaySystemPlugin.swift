@@ -1,4 +1,3 @@
-import AVFoundation
 import UIKit
 import WebKit
 import WidgetKit
@@ -46,7 +45,7 @@ final class DayTodaySystemPlugin: MyGoPlugin {
             reply(.success(nil))
         case "status":
             let version = (Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String) ?? ""
-            reply(.success(["speech": dictation.available, "unlocked": gate.unlocked, "version": version,
+            reply(.success(["unlocked": gate.unlocked, "version": version,
                             "appIcon": UIApplication.shared.alternateIconName ?? ""]))
         case "authenticate":
             let reason = args["reason"] as? String

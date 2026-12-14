@@ -14,4 +14,7 @@
       </TestableReference>
     </Testables>
   </TestAction>
+  <LaunchAction buildConfiguration="Debug">
+    <StoreKitConfigurationFileReference identifier="../../DayToDayUITests/Supporter.storekit"/>
+  </LaunchAction>
 </Scheme>

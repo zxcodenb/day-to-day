@@ -37,12 +37,6 @@ final class DayTodayDictation: NSObject {
         }
     }
 
-    var available: Bool {
-        let permission = SFSpeechRecognizer.authorizationStatus()
-        return permission != .denied && permission != .restricted &&
-            AVAudioApplication.shared.recordPermission != .denied && onDeviceRecognizer() != nil
-    }
-
     var status: [String: Any] {
         ["text": text, "recording": current?.capturing == true, "error": issue]
     }

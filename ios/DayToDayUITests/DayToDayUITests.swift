@@ -3,7 +3,7 @@ import XCTest
 
 @MainActor
 final class DayToDayUITests: XCTestCase {
-    private let app = XCUIApplication(bundleIdentifier: "com.local.daytoday")
+    private let app = XCUIApplication()
 
     private func capture(_ name: String) {
         let attachment = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
@@ -49,7 +49,7 @@ final class DayToDayUITests: XCTestCase {
         openSupporter()
         let buy = app.buttons.matching(NSPredicate(format: "label BEGINSWITH '购买支持包 · '")).firstMatch
         requireVisible(buy)
-        XCTAssertTrue(buy.isEnabled)
+        XCTAssertTrue(buy.wait(for: \.isEnabled, toEqual: true, timeout: 10))
         capture("offer")
         buy.tap()
         requireVisible(app.buttons["天空海报"])
@@ -68,6 +68,7 @@ final class DayToDayUITests: XCTestCase {
         app.launch()
         openSupporter()
         requireVisible(buy)
+        XCTAssertTrue(buy.wait(for: \.isEnabled, toEqual: true, timeout: 10))
         requireVisible(app.buttons["预览天空海报"])
         XCTAssertFalse(app.buttons["天空海报"].exists)
         capture("refunded")

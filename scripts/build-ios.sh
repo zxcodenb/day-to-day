@@ -13,7 +13,9 @@ if [ "$(uname -s)" != Darwin ] || ! xcrun --sdk "$sdk" --show-sdk-path >/dev/nul
     exit 1
 fi
 version=$(plutil -extract version raw -o - mygo.json)
-build_number=$(plutil -extract ios.buildNumber raw -o - mygo.json 2>/dev/null || printf '%s' "$version")
+if ! build_number=$(plutil -extract ios.buildNumber raw -o - mygo.json 2>/dev/null) || [ -z "$build_number" ]; then
+    build_number=$version
+fi
 identifier=$(plutil -extract identifier raw -o - mygo.json)
 xcodebuild -project ios/DayToDayWidgets.xcodeproj -scheme DayToDayWidgets \
     -configuration Release -sdk "$sdk" -destination "$destination" \

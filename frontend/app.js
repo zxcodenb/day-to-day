@@ -705,7 +705,7 @@ function openKindSheet(date) {
       el('button', { type: 'button', onClick: () => openNoteSheet(date) }, [icon('pen'), '写一句今天']));
     if (evening || state.days[date]?.ending) menu.append(el('button', { type: 'button', onClick: () => openWeatherSheet(date, true) }, [icon('moon'), '一天结束的心情']));
     sheet.append(menu);
-    if (nativeStatus?.speech) sheet.append(el('p', { class: 'section-detail', text: '也可以按住 + 说一件事。向上滑可继续录音。' }));
+    if (isIOS()) sheet.append(el('p', { class: 'section-detail', text: '设备支持离线听写时，可以按住 + 说一件事，向上滑可继续录音。' }));
   }});
 }
 function openItemSheet(date, item = null, defaultKind = 'intention', { transcript = null, message = '' } = {}) {

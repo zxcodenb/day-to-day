@@ -22,7 +22,6 @@ const isIOS = runtime.GOOS == "ios"
 var errJournalLocked = errors.New("日记已锁定，请先验证身份")
 
 type deviceStatus struct {
-	Speech   bool   `json:"speech"`
 	Unlocked bool   `json:"unlocked"`
 	Version  string `json:"version"`
 	AppIcon  string `json:"appIcon"`
@@ -37,7 +36,6 @@ type supporterStatus struct {
 type nativeStatus struct {
 	IOS       bool            `json:"ios"`
 	Locked    bool            `json:"locked"`
-	Speech    bool            `json:"speech"`
 	Version   string          `json:"version"`
 	AppIcon   string          `json:"appIcon"`
 	Cloud     string          `json:"cloud"`
@@ -152,7 +150,7 @@ func (j *Journal) NativeStatus(ctx context.Context) (nativeStatus, error) {
 		}
 	}
 	status := nativeStatus{IOS: true, Locked: j.lockEnabled.Load() && (j.inBackground.Load() || !state.Unlocked),
-		Speech: state.Speech, Version: state.Version, AppIcon: state.AppIcon, Cloud: cloud}
+		Version: state.Version, AppIcon: state.AppIcon, Cloud: cloud}
 	if value := j.supporter.Load(); value != nil {
 		status.Supporter = *value
 	}
