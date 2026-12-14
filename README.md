@@ -96,7 +96,7 @@ git push origin v0.1.0
 
 DMG 使用临时签名，未做 Apple 公证。CI 另行提供 ARM64 iOS 模拟器应用，不发布 iOS 设备版本。推送到 `qa/ios-parity-*` 分支时，CI 会在新建的 iPhone 模拟器上测试系统文件导出及支持包购买、退款和恢复。可在 Actions 的 Artifacts 中下载 `ios-simulator-app` 和 `ios-simulator-screenshots`。
 
-在安装了 iOS 模拟器运行时的 Mac 上，构建模拟器应用后执行 `bash scripts/test-ios.sh` 可重跑验收。测试使用 Xcode 本地 StoreKit 环境，不会扣款，测试结束后会删除本次新建的模拟器。
+在 Mac 上构建模拟器应用后执行 `bash scripts/test-ios.sh` 可重跑验收。CI 使用 Xcode 26.2 和 iOS 26.2 模拟器，避开 [iOS 18.5 模拟器的 WebKit 启动问题](https://bugs.webkit.org/show_bug.cgi?id=293831)。测试使用 Xcode 本地 StoreKit 环境，不会扣款，测试结束后会删除本次新建的模拟器。
 
 ## iOS 系统能力
 
