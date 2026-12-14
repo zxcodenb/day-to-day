@@ -30,6 +30,9 @@ target=DayToDayUITests
 if plutil -type TestConfigurations "$plan" >/dev/null 2>&1; then
     target=TestConfigurations.0.TestTargets.0
 fi
+# Xcode sets this flag on UI suites without a TEST_TARGET_NAME. Leaving it
+# enabled makes XCTest ignore UITargetAppPath when it installs and launches.
+plutil -replace "$target.UseUITargetAppProvidedByTests" -bool NO "$plan"
 plutil -replace "$target.UITargetAppPath" -string "$app" "$plan"
 plutil -replace "$target.UITargetAppBundleIdentifier" -string "$id" "$plan"
 plutil -insert "$target.DependentProductPaths" -string "$app" -append "$plan"
@@ -45,7 +48,7 @@ if (( status )); then
     # XCTest reports only a launch denial if the app exits during bootstrap.
     xcrun simctl launch --stdout="$work/app.out" --stderr="$work/app.err" "$phone" "$id" || echo 'Standalone launch failed'
     xcrun simctl spawn "$phone" log show --last 8m --style compact --predicate \
-        '(process == "Day to Day" AND (messageType == error OR messageType == fault OR subsystem == "com.local.daytoday")) OR (eventMessage CONTAINS "com.local.daytoday" AND (eventMessage CONTAINS[c] "exited" OR eventMessage CONTAINS[c] "termination"))' | tail -65
+        '(process == "Day to Day" AND (messageType == error OR messageType == fault OR subsystem == "com.local.daytoday")) OR (eventMessage CONTAINS "com.local.daytoday" AND (process == "storekitd" OR eventMessage CONTAINS[c] "exited" OR eventMessage CONTAINS[c] "termination"))' | tail -65
     for output in "$work/app.out" "$work/app.err"; do
         if [[ -s $output ]]; then head -80 "$output"; fi
     done
