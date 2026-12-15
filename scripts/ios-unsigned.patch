@@ -1,0 +1,27 @@
+--- ios.go
++++ ios.go
+@@ -611,7 +611,7 @@
+ 		return nil, err
+ 	}
+ 	var prof *profile
+-	if !simulator {
++	if !simulator && os.Getenv("DAYTODAY_UNSIGNED_IPA") != "1" {
+ 		// Before building: no point building for a profile that isn't there.
+ 		if prof, err = pickProfile(c, c.IOS.Distribution, ""); err != nil {
+ 			return nil, err
+@@ -647,13 +647,13 @@
+ 		tk.set("signing")
+ 		if simulator {
+ 			err = signForSimulator(bundle)
+-		} else {
++		} else if prof != nil {
+ 			err = prof.sign(opts.work, bundle, c, exts)
+ 		}
+ 	}
+ 	artifact := bundle
+ 	if err == nil && !simulator {
+-		artifact = filepath.Join(stage, c.slug()+"-"+c.Version+".ipa")
++		artifact = filepath.Join(stage, c.slug()+"-"+c.Version+"-ios-unsigned.ipa")
+ 		err = packIPA(opts.work, bundle, artifact)
+ 		os.RemoveAll(bundle)
+ 	}

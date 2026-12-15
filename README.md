@@ -87,14 +87,16 @@ node --test tests/weather.test.mjs tests/sky.test.mjs
 
 推送到 `main`、提交 PR 或手动运行 [CI/CD](https://github.com/zxcodenb/day-to-day/actions) 时，会执行上述检查并打包同时支持 Apple Silicon 和 Intel 的 macOS DMG。可在运行详情的 Artifacts 中下载 `macos-universal-dmg`。
 
-推送 `vX.Y.Z` 标签时，通过检查后使用标签中的版本号打包，并将 DMG 上传到 [GitHub Releases](https://github.com/zxcodenb/day-to-day/releases)：
+推送与 `mygo.json` 版本一致的 `vX.Y.Z` 标签时，检查通过后将 iOS 真机 IPA、ARM64 模拟器 ZIP、macOS 通用 DMG 和 SHA-256 校验文件上传到 [GitHub Releases](https://github.com/zxcodenb/day-to-day/releases/latest)：
 
 ```sh
 git tag v0.1.0
 git push origin v0.1.0
 ```
 
-DMG 使用临时签名，未做 Apple 公证。CI 另行提供 ARM64 iOS 模拟器应用，不发布 iOS 设备版本。推送到 `qa/ios-parity-*` 分支时，CI 会在新建的 iPhone 模拟器上测试系统文件导出及支持包购买、退款和恢复。可在 Actions 的 Artifacts 中下载 `ios-simulator-app` 和 `ios-simulator-screenshots`。
+`*-ios-unsigned.ipa` 适用于 iOS 17 及以上真机，安装前须按下方要求为主应用和小组件签名。可在 Mac 上用 `sh scripts/build-ios.sh unsigned` 生成同类包。`*-ios-simulator.zip` 仅供模拟器使用。DMG 使用临时签名，未做 Apple 公证。
+
+推送到 `qa/ios-parity-*` 分支时，CI 会在新建的 iPhone 模拟器上测试系统文件导出及支持包购买、退款和恢复。可在 Actions 的 Artifacts 中下载 `ios-simulator-app` 和 `ios-simulator-screenshots`。
 
 在 Mac 上构建模拟器应用后执行 `bash scripts/test-ios.sh` 可重跑验收。CI 使用 Xcode 26.2 和 iOS 26.2 模拟器，避开 [iOS 18.5 模拟器的 WebKit 启动问题](https://bugs.webkit.org/show_bug.cgi?id=293831)。测试使用 Xcode 本地 StoreKit 环境，不会扣款，测试结束后会删除本次新建的模拟器。
 
