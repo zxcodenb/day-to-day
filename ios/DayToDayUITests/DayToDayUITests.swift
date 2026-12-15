@@ -31,7 +31,9 @@ final class DayToDayUITests: XCTestCase {
     private func openSettings() throws {
         let settings = app.buttons["设置"]
         try requireVisible(settings)
+        XCTAssertTrue(settings.wait(for: \.isHittable, toEqual: true, timeout: 10))
         settings.tap()
+        try requireVisible(app.buttons["关闭"])
     }
 
     private func openSupporter() throws {
@@ -61,10 +63,13 @@ final class DayToDayUITests: XCTestCase {
         XCTAssertTrue(buy.wait(for: \.isEnabled, toEqual: true, timeout: 10))
         capture("offer")
         buy.tap()
-        try requireVisible(app.buttons["天空海报"])
+        let poster = app.buttons["天空海报"]
+        try requireVisible(poster)
         let transaction = try XCTUnwrap(session.allTransactions().first { $0.productIdentifier == "com.local.daytoday.supporter" })
         capture("purchased")
-        app.buttons["天空海报"].tap()
+        XCTAssertTrue(poster.wait(for: \.isHittable, toEqual: true, timeout: 10))
+        poster.press(forDuration: 0.15)
+        try requireVisible(app.buttons["返回支持包"])
         try requireVisible(app.buttons["导出 PNG"])
         app.buttons["导出 PNG"].tap()
         try requireVisible(app.alerts.buttons["存到本机"])
