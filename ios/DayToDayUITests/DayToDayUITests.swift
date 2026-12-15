@@ -1,4 +1,3 @@
-import StoreKitTest
 import XCTest
 
 @MainActor
@@ -36,64 +35,33 @@ final class DayToDayUITests: XCTestCase {
         try requireVisible(app.buttons["关闭"])
     }
 
-    private func openSupporter() throws {
+    private func openTheme() throws {
         try openSettings()
-        let pack = app.buttons.matching(NSPredicate(format: "label BEGINSWITH '支持包'")).firstMatch
-        try requireVisible(pack)
-        pack.tap()
+        let theme = app.buttons["主题"]
+        try requireVisible(theme)
+        theme.tap()
     }
 
-    func testSupporterPurchaseRefundAndRestore() async throws {
+    func testThemePosterExport() throws {
         continueAfterFailure = false
-        let url = try XCTUnwrap(Bundle(for: Self.self).url(forResource: "Supporter", withExtension: "storekit"))
-        let session = try SKTestSession(contentsOf: url)
-        session.resetToDefaultState()
-        session.disableDialogs = true
-        session.clearTransactions()
-        defer {
-            app.terminate()
-            session.clearTransactions()
-            session.resetToDefaultState()
-        }
-
         app.launch()
-        try openSupporter()
-        let buy = app.buttons.matching(NSPredicate(format: "label BEGINSWITH '购买支持包 · '")).firstMatch
-        try requireVisible(buy)
-        XCTAssertTrue(buy.wait(for: \.isEnabled, toEqual: true, timeout: 10))
-        capture("offer")
-        buy.tap()
+        defer { app.terminate() }
+        try openTheme()
+        XCTAssertFalse(app.buttons["购买支持包"].exists)
+        XCTAssertFalse(app.buttons["恢复购买"].exists)
         let poster = app.buttons["天空海报"]
         try requireVisible(poster)
-        let transaction = try XCTUnwrap(session.allTransactions().first { $0.productIdentifier == "com.local.daytoday.supporter" })
-        capture("purchased")
-        XCTAssertTrue(poster.wait(for: \.isHittable, toEqual: true, timeout: 10))
-        poster.press(forDuration: 0.15)
-        try requireVisible(app.buttons["返回支持包"])
+        let lagoon = app.buttons["浅海"]
+        try requireVisible(lagoon)
+        XCTAssertTrue(lagoon.isEnabled)
+        poster.tap()
+        try requireVisible(app.buttons["返回主题"])
         try requireVisible(app.buttons["导出 PNG"])
         app.buttons["导出 PNG"].tap()
         try requireVisible(app.alerts.buttons["存到本机"])
         app.alerts.buttons["存到本机"].tap()
         try requireSaved("day-to-day-sky-")
         capture("poster-saved")
-
-        app.terminate()
-        try session.refundTransaction(identifier: transaction.identifier)
-        app.launch()
-        try openSupporter()
-        try requireVisible(buy)
-        XCTAssertTrue(buy.wait(for: \.isEnabled, toEqual: true, timeout: 10))
-        try requireVisible(app.buttons["预览天空海报"])
-        XCTAssertFalse(app.buttons["天空海报"].exists)
-        capture("refunded")
-
-        // An external transaction must be picked up by Restore without a second charge.
-        try await session.buyProduct(identifier: transaction.productIdentifier)
-        let count = session.allTransactions().count
-        app.buttons["恢复购买"].tap()
-        try requireVisible(app.buttons["天空海报"])
-        XCTAssertEqual(session.allTransactions().count, count)
-        capture("restored")
     }
 
     func testFilesExportOfSampleJournal() throws {

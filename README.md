@@ -11,7 +11,7 @@
 - 可选用城市搜索或设备定位查询 Open-Meteo 天气。当地天气只作为心情建议，仍由你选择并写入。
 - 在今天页面下拉即可打开往日日历。外观可跟随系统或选择浅色、深色。
 - iOS 提供主屏幕和锁屏小组件、系统本地通知、设备身份验证和长按 `+` 的设备端语音识别。轻点小组件里的待办即可标记做完。
-- 在「设置 → 支持包」预览按月生成的天空海报。支持包提供 PNG 导出、浅海与晚霞配色、更多贴纸和 App 图标。海报只包含日期和天空颜色，不含日记正文。
+- 在「设置 → 主题」预览按月生成的天空海报，可导出 PNG，并选择浅海与晚霞配色、更多贴纸和 App 图标。海报只包含日期和天空颜色，不含日记正文。
 - iOS 可在设置中使用自己的 iCloud 同步日记；也可关闭同步，只在本机保存。示例日记不会同步，不会替换自己的记录。
 
 ## 运行
@@ -96,16 +96,16 @@ git push origin v0.1.0
 
 `*-ios-unsigned.ipa` 适用于 iOS 17 及以上真机，安装前须按下方要求为主应用和小组件签名。可在 Mac 上用 `sh scripts/build-ios.sh unsigned` 生成同类包。`*-ios-simulator.zip` 仅供模拟器使用。DMG 使用临时签名，未做 Apple 公证。
 
-推送到 `qa/ios-parity-*` 分支时，CI 会在新建的 iPhone 模拟器上测试系统文件导出及支持包购买、退款和恢复。可在 Actions 的 Artifacts 中下载 `ios-simulator-app` 和 `ios-simulator-screenshots`。
+推送到 `qa/ios-parity-*` 分支时，CI 会在新建的 iPhone 模拟器上测试系统文件导出及主题海报导出。可在 Actions 的 Artifacts 中下载 `ios-simulator-app` 和 `ios-simulator-screenshots`。
 
-在 Mac 上构建模拟器应用后执行 `bash scripts/test-ios.sh` 可重跑验收。CI 使用 Xcode 26.2 和 iOS 26.2 模拟器，避开 [iOS 18.5 模拟器的 WebKit 启动问题](https://bugs.webkit.org/show_bug.cgi?id=293831)。测试使用 Xcode 本地 StoreKit 环境，不会扣款，测试结束后会删除本次新建的模拟器。
+在 Mac 上构建模拟器应用后执行 `bash scripts/test-ios.sh` 可重跑验收。CI 使用 Xcode 26.2 和 iOS 26.2 模拟器，避开 [iOS 18.5 模拟器的 WebKit 启动问题](https://bugs.webkit.org/show_bug.cgi?id=293831)。测试结束后会删除本次新建的模拟器。
 
 ## iOS 系统能力
 
 - 主应用和扩展的签名须包含同一应用组 `group.com.local.daytoday`。使用设备构建时，分别为 `com.local.daytoday` 和 `com.local.daytoday.widgets` 安装匹配的描述文件。
 - iCloud 同步使用 Apple 的私有 CloudKit 数据库，须为主应用配置 `iCloud.com.local.daytoday` 并登录自己的 Apple 账户。账号不可用时仍可使用本地日记。
 - 设备端语音识别需要相应语言的 Apple 离线语音模型，以及麦克风和语音识别权限。App 不保存录音。
-- 支持包使用 StoreKit 商品 `com.local.daytoday.supporter`。需要在相应的 App Store Connect 环境配置该非消耗型商品；没有可用商品时不显示价格或假装购买成功。
+- 主题（天空海报、配色、贴纸和 App 图标）直接可用，不需要购买。iCloud 同步需要付费开发者账号签名并配置 CloudKit 权限，免费签名下会自动禁用。
 
 ## 目录
 

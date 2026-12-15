@@ -4,7 +4,7 @@
     "ios": {
       "sources": ["ios/*.swift"],
       "class": "DayTodaySystemPlugin",
-      "frameworks": ["AVFoundation", "CloudKit", "CryptoKit", "LocalAuthentication", "Speech", "StoreKit", "UserNotifications", "WidgetKit"],
+      "frameworks": ["AVFoundation", "CloudKit", "CryptoKit", "LocalAuthentication", "Speech", "UserNotifications", "WidgetKit"],
       "infoPlist": {
         "NSFaceIDUsageDescription": "使用面容 ID 解锁你的日记。",
         "NSMicrophoneUsageDescription": "按住加号时使用麦克风听写，不保存录音。",

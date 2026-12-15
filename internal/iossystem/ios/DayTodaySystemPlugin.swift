@@ -3,14 +3,13 @@ import WebKit
 import WidgetKit
 
 final class DayTodaySystemPlugin: MyGoPlugin {
-    // Built on first use: touching the audio session, notification center or
-    // StoreKit while the app launches can stall the main thread on a simulator.
+    // Built on first use: touching the audio session or notification center
+    // while the app launches can stall the main thread on a simulator.
     private lazy var gate = MainActor.assumeIsolated {
         DayTodayJournalGate(active: UIApplication.shared.applicationState == .active)
     }
     private lazy var dictation = MainActor.assumeIsolated { DayTodayDictation() }
     private lazy var reminders = MainActor.assumeIsolated { DayTodayReminders() }
-    private lazy var supporter = MainActor.assumeIsolated { DayTodaySupporter() }
     private lazy var cloud = DayTodayCloud()
     private lazy var exports = MainActor.assumeIsolated { DayTodayExportPicker() }
 
@@ -108,12 +107,6 @@ final class DayTodaySystemPlugin: MyGoPlugin {
                 return reply(.failure(PluginFailure("CloudUnavailable", "iCloud 暂时不可用。")))
             }
             perform(reply) { try await self.cloud.sync(Self.array("records", in: args)) }
-        case "supporter":
-            perform(reply) { await self.supporter.status() }
-        case "buySupporter":
-            perform(reply) { try await self.supporter.buy() }
-        case "restoreSupporter":
-            perform(reply) { try await self.supporter.restore() }
         default:
             reply(.failure(PluginFailure("NoMethod", method)))
         }

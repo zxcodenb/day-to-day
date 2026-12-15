@@ -19,8 +19,8 @@ phone=$(xcrun simctl create DayToDayTests com.apple.CoreSimulator.SimDeviceType.
 trap 'xcrun simctl delete "$phone"' EXIT
 xcrun simctl bootstatus "$phone" -b
 
-# MyGo builds the app outside Xcode. Set it as XCTest's target so StoreKitTest
-# configures the app being exercised, not just the separate UI test runner.
+# MyGo builds the app outside Xcode. Set it as XCTest's target so the UI test
+# runner exercises the app under test.
 destination="platform=iOS Simulator,id=$phone"
 xcodebuild -project ios/DayToDayWidgets.xcodeproj -scheme DayToDayUITests \
     -destination "$destination" -derivedDataPath "$work/DerivedData" build-for-testing

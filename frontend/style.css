@@ -281,7 +281,7 @@ body.mobile[data-platform="ios"] #main:not(.calendar-view) { padding-top: 16px; 
 .section-detail { margin: 0 0 9px; color: var(--meta); font-size: 13px; line-height: 1.5; }
 .setting-time { background: transparent; border: 0; font-size: 14px; color: var(--meta); font-variant-numeric: tabular-nums; }
 .recording-sheet .dictation-transcript { min-height: 80px; font-size: 24px; font-weight: 650; line-height: 1.55; overflow-wrap: anywhere; }
-.supporter-samples { display: flex; gap: 8px; flex-wrap: wrap; font-size: 20px; margin: 14px 0 20px; }
+.theme-samples { display: flex; gap: 8px; flex-wrap: wrap; font-size: 20px; margin: 14px 0 20px; }
 .sky-choices { display: flex; gap: 8px; margin: 10px 0 22px; }
 .sky-choices button { flex: 1; border-radius: 16px; padding: 9px; font-size: 13px; }
 .sky-choices button[aria-pressed="true"] { box-shadow: inset 0 0 0 1.5px var(--ink); }

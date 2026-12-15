@@ -15,7 +15,7 @@ const STICKERS = [
   ['camera', '拍照'], ['paw', '宠物'], ['laundry', '洗衣'], ['calendar', '日历'],
   ['send', '消息'], ['cake', '蛋糕'], ['water', '喝水'], ['money', '购物'],
 ];
-const SUPPORTER_STICKERS = [
+const THEME_STICKERS = [
   ['mail', '信件'], ['bike', '骑车'], ['bus', '公交'], ['cart', '采购'], ['ball', '球'], ['scissors', '剪刀'],
   ['broom', '打扫'], ['parcel', '包裹'], ['tv', '电视'], ['game', '游戏'], ['key', '钥匙'], ['school', '学校'],
 ];
@@ -762,7 +762,7 @@ function openItemSheet(date, item = null, defaultKind = 'intention', { transcrip
         picker.append(control);
       };
       STICKERS.forEach(addSticker);
-      if (nativeStatus?.supporter?.owned) SUPPORTER_STICKERS.forEach(addSticker);
+      THEME_STICKERS.forEach(addSticker);
       timeInput = el('input', { type: 'time', 'aria-label': notifications ? '提醒时间' : '时间' });
       timeInput.value = item?.time || '';
       reminder = el('button', { class: 'field-row', type: 'button', role: 'switch', 'aria-checked': String(!!item?.reminder) }, [el('span', {}, [icon('bell'), '提前 15 分钟提醒']), el('span', { class: 'switch', 'aria-hidden': 'true' })]);
@@ -1026,11 +1026,7 @@ function settingsAction(label, action, glyph = 'arrowRight') {
 }
 function openSettings() {
   openSheet({ title: '设置', className: 'form-sheet settings-sheet', render(sheet) {
-    if (isIOS()) {
-      const pack = settingsAction('支持包', openSupporterSheet, 'heart');
-      pack.dataset.supporter = '';
-      sheet.append(pack);
-    }
+    if (isIOS()) sheet.append(settingsAction('主题', openThemeSheet, 'heart'));
     sheet.append(settingsSection('外观', [
       settingsChoice('明暗', 'appearance', [['', '跟随系统'], ['light', '浅色'], ['dark', '深色']]),
       settingsChoice('文字大小', 'textSize', [['standard', '标准'], ['large', '大字']]),
@@ -1122,8 +1118,6 @@ function cloudStatusText() {
   }[nativeStatus?.cloud] || '正在检查 iCloud…';
 }
 function refreshSettingsStatus() {
-  const pack = $('[data-supporter] span');
-  if (pack) pack.textContent = nativeStatus?.supporter?.owned ? '支持包 · 已拥有' : '支持包';
   const cloud = $('[data-cloud-status]');
   if (cloud) cloud.textContent = cloudStatusText();
   const version = $('[data-app-version]');
@@ -1158,30 +1152,23 @@ function confirmDeletion(date) {
       el('div', { class: 'sheet-actions' }, [el('button', { type: 'button', class: 'secondary-button', text: '取消', onClick: all ? openDataSheet : () => closeSheet() }), remove]));
   }});
 }
-function openSupporterSheet() {
+function openThemeSheet() {
   if (!isIOS()) return;
-  openSheet({ title: '支持包', className: 'form-sheet', render(sheet) {
-    const status = el('p', { class: 'section-detail', role: 'status' });
-    const buy = el('button', { type: 'button', class: 'primary-button', text: '购买支持包' });
-    const restore = el('button', { type: 'button', class: 'secondary-button', text: '恢复购买' });
-    const samples = el('div', { class: 'supporter-samples', 'aria-hidden': 'true' }, SUPPORTER_STICKERS.map(([key]) => sticker(key)));
+  openSheet({ title: '主题', className: 'form-sheet', render(sheet) {
+    const status = el('p', { class: 'section-detail', role: 'status', hidden: true });
+    const samples = el('div', { class: 'theme-samples', 'aria-hidden': 'true' }, THEME_STICKERS.map(([key]) => sticker(key)));
     const controls = el('div');
     const draw = message => {
-      const supporter = nativeStatus?.supporter;
-      const owned = !!supporter?.owned;
-      buy.hidden = restore.hidden = owned;
-      buy.disabled = !supporter?.available;
-      buy.textContent = supporter?.price ? `购买支持包 · ${supporter.price}` : '购买支持包';
-      restore.disabled = false;
-      status.textContent = message || (owned ? '已拥有支持包。' : supporter?.available ? '一次购买，无需订阅。' : 'App Store 目前未提供支持包。');
-      controls.replaceChildren(settingsAction(owned ? '天空海报' : '预览天空海报', openPosterSheet, 'calendar'));
+      status.hidden = !message;
+      status.textContent = message || '';
+      controls.replaceChildren(settingsAction('天空海报', openPosterSheet, 'calendar'));
       const palettes = el('div', { class: 'sky-choices' });
       const icons = el('div', { class: 'sky-choices' });
       for (const [style, title] of SKY_STYLES) {
         const gradient = horizontalSky('sunny', 'sunny', style);
         const name = style ? style[0].toUpperCase() + style.slice(1) : '';
         const choice = (group, current, action, pic) => {
-          const button = el('button', { type: 'button', 'aria-pressed': String(current), disabled: !!style && !owned }, [pic, title]);
+          const button = el('button', { type: 'button', 'aria-pressed': String(current) }, [pic, title]);
           button.addEventListener('click', async () => {
             if (current) return;
             for (const control of group.children) control.disabled = true;
@@ -1198,28 +1185,12 @@ function openSupporterSheet() {
       }
       controls.append(settingsSection('天空配色', [palettes]), settingsSection('App 图标', [icons]));
     };
-    const request = async method => {
-      buy.disabled = restore.disabled = true;
-      status.textContent = method === 'PurchaseSupporter' ? '正在打开 App Store…' : '正在检查购买记录…';
-      try {
-        const supporter = await call(method);
-        if (!status.isConnected) return;
-        nativeStatus.supporter = supporter;
-        if (supporter.owned || method === 'SupporterStatus') draw();
-        else draw(method === 'RestoreSupporter' ? '没有找到可恢复的支持包。' : '购买尚未完成。');
-      } catch (error) { if (status.isConnected) draw(error.message); }
-    };
-    buy.addEventListener('click', () => request('PurchaseSupporter'));
-    restore.addEventListener('click', () => request('RestoreSupporter'));
-    sheet.append(el('p', { class: 'section-detail', text: '解锁天空海报、更多天空配色、贴纸和 App 图标。写日记和阅读过去的日子始终免费。' }),
-      samples, controls, status, el('div', { class: 'sheet-actions' }, [restore, buy]));
     draw();
-    void request('SupporterStatus');
+    sheet.append(samples, controls, status);
   }});
 }
 function openPosterSheet() {
-  const owned = !!nativeStatus?.supporter?.owned;
-  openSheet({ title: owned ? '天空海报' : '天空海报预览', className: 'form-sheet', render(sheet) {
+  openSheet({ title: '天空海报', className: 'form-sheet', render(sheet) {
     const months = new Set(Object.keys(state.days).filter(date => date <= today && state.days[date].feeling).map(date => date.slice(0, 7)));
     if (!months.size) months.add(today.slice(0, 7));
     const select = el('select', { 'aria-label': '海报月份' });
@@ -1234,7 +1205,7 @@ function openPosterSheet() {
     };
     for (const [value, text] of SKY_STYLES) paletteBar.append(el('button', { type: 'button', value, text, onClick: () => { style = value; draw(); } }));
     select.addEventListener('change', draw);
-    const save = el('button', { type: 'button', class: 'primary-button', text: '导出 PNG', hidden: !owned, onClick: async () => {
+    const save = el('button', { type: 'button', class: 'primary-button', text: '导出 PNG', onClick: async () => {
       save.disabled = true;
       try {
         const poster = el('canvas', { width: 2100, height: 2800 });
@@ -1248,7 +1219,7 @@ function openPosterSheet() {
     } });
     sheet.append(el('label', { class: 'field-row' }, [demo ? '示例月份' : '月份', select]), canvas, paletteBar,
       el('p', { class: 'section-detail', text: '仅包含日期和天空颜色，保留没有写下的留白。' }),
-      el('div', { class: 'sheet-actions' }, [el('button', { type: 'button', class: 'secondary-button', text: '返回支持包', onClick: openSupporterSheet }), save]));
+      el('div', { class: 'sheet-actions' }, [el('button', { type: 'button', class: 'secondary-button', text: '返回主题', onClick: openThemeSheet }), save]));
     draw();
   }});
 }

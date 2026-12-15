@@ -30,7 +30,6 @@ type Journal struct {
 	nativeWork     chan struct{}
 	cloudWork      chan struct{}
 	cloudState     atomic.Pointer[string]
-	supporter      atomic.Pointer[supporterStatus]
 	journalChanged func()
 }
 
@@ -161,11 +160,6 @@ func (j *Journal) SaveSettings(demo bool, settings journal.Settings) (journal.Sn
 		return s.SaveSettings(settings)
 	}
 	previous := s.Preferences()
-	if settings.SkyPalette != "" && settings.SkyPalette != previous.SkyPalette {
-		if err := j.requireSupporter(); err != nil {
-			return journal.Snapshot{}, err
-		}
-	}
 	changed := settings.BiometricLock != previous.BiometricLock
 	if changed && settings.BiometricLock {
 		if err := j.Unlock(context.Background()); err != nil {
@@ -234,9 +228,6 @@ func (j *Journal) Export(ctx context.Context, demo bool, format string) (string,
 
 func (j *Journal) ExportSkyPoster(month, png string) (string, error) {
 	if _, err := j.openForUser(false); err != nil {
-		return "", err
-	}
-	if err := j.requireSupporter(); err != nil {
 		return "", err
 	}
 	if _, err := time.Parse("2006-01", month); err != nil {
