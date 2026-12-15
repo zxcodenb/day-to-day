@@ -12,8 +12,8 @@ final class DayToDayUITests: XCTestCase {
         add(attachment)
     }
 
-    private func requireVisible(_ element: XCUIElement, file: StaticString = #filePath, line: UInt = #line) throws {
-        let found = element.waitForExistence(timeout: 20)
+    private func requireVisible(_ element: XCUIElement, timeout: TimeInterval = 20, file: StaticString = #filePath, line: UInt = #line) throws {
+        let found = element.waitForExistence(timeout: timeout)
         if !found {
             capture("missing-control")
             print(app.debugDescription)
@@ -117,8 +117,9 @@ final class DayToDayUITests: XCTestCase {
         app.buttons["导出 JSON"].tap()
         try requireVisible(app.alerts.buttons["选择其他位置"])
         app.alerts.buttons["选择其他位置"].tap()
-        let save = app.buttons["Save"]
-        try requireVisible(save)
+        // On a fresh simulator the Files extension's first snapshot can take over 35 seconds.
+        let save = app.navigationBars.buttons["Save"]
+        try requireVisible(save, timeout: 75)
         if !save.isEnabled {
             let local = app.staticTexts["On My iPhone"]
             try requireVisible(local)
