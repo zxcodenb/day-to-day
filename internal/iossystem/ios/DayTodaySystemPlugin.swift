@@ -3,6 +3,17 @@ import WebKit
 import WidgetKit
 
 final class DayTodaySystemPlugin: MyGoPlugin {
+    #if targetEnvironment(simulator)
+    init() {
+        // MyGo registers plugins just before Go.start redirects stderr to os_log.
+        // XCTest mirrors os_log back to stderr, which can fill that same pipe.
+        // Restore the host's original descriptor after Go.start returns.
+        DispatchQueue.main.async {
+            if Go.stderr >= 0 { dup2(Go.stderr, STDERR_FILENO) }
+        }
+    }
+    #endif
+
     // Built on first use: touching the audio session, notification center or
     // StoreKit while the app launches can stall the main thread on a simulator.
     private lazy var gate = MainActor.assumeIsolated {

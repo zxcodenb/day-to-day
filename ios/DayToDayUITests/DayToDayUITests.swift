@@ -14,9 +14,18 @@ final class DayToDayUITests: XCTestCase {
 
     private func requireVisible(_ element: XCUIElement, file: StaticString = #filePath, line: UInt = #line) throws {
         let found = element.waitForExistence(timeout: 20)
-        if !found { capture("missing-control") }
+        if !found {
+            capture("missing-control")
+            print(app.debugDescription)
+        }
         // continueAfterFailure alone doesn't stop an async XCTest method.
         _ = try XCTUnwrap(found ? element : nil, "Missing \(element)", file: file, line: line)
+    }
+
+    private func requireSaved(_ filenamePart: String) throws {
+        // WebKit exposes the live region as a status or its text, depending on the runtime.
+        let saved = NSPredicate(format: "label CONTAINS '已保存到' AND label CONTAINS %@", filenamePart)
+        try requireVisible(app.descendants(matching: .any).matching(saved).firstMatch)
     }
 
     private func openSettings() throws {
@@ -60,7 +69,7 @@ final class DayToDayUITests: XCTestCase {
         app.buttons["导出 PNG"].tap()
         try requireVisible(app.alerts.buttons["存到本机"])
         app.alerts.buttons["存到本机"].tap()
-        try requireVisible(app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'day-to-day-sky-'")).firstMatch)
+        try requireSaved("day-to-day-sky-")
         capture("poster-saved")
 
         app.terminate()
@@ -111,7 +120,7 @@ final class DayToDayUITests: XCTestCase {
         XCTAssertTrue(save.wait(for: \.isEnabled, toEqual: true, timeout: 10))
         capture("files-picker")
         save.tap()
-        try requireVisible(app.staticTexts.matching(NSPredicate(format: "label CONTAINS '已保存到' AND label CONTAINS '.json'")).firstMatch)
+        try requireSaved(".json")
         capture("files-saved")
     }
 }
