@@ -11,9 +11,7 @@
         "NSSpeechRecognitionUsageDescription": "在这台设备上把你说的话转成文字。"
       },
       "entitlements": {
-        "com.apple.security.application-groups": ["group.com.local.daytoday"],
-        "com.apple.developer.icloud-container-identifiers": ["iCloud.com.local.daytoday"],
-        "com.apple.developer.icloud-services": ["CloudKit"]
+        "com.apple.security.application-groups": ["group.com.local.daytoday"]
       }
     }
   }

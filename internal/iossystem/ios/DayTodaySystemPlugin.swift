@@ -14,6 +14,15 @@ final class DayTodaySystemPlugin: MyGoPlugin {
     private lazy var cloud = DayTodayCloud()
     private lazy var exports = MainActor.assumeIsolated { DayTodayExportPicker() }
 
+    // iCloud 同步需要付费开发者账号签名的描述文件携带 CloudKit 权限；
+    // 免费个人签名没有该权限，直接创建 CKContainer 会触发 CloudKit 异常崩溃。
+    private static let hasCloudEntitlement: Bool = {
+        guard let url = Bundle.main.url(forResource: "embedded", withExtension: "mobileprovision"),
+              let data = try? Data(contentsOf: url) else { return false }
+        return data.range(of: Data("com.apple.developer.icloud-services".utf8)) != nil
+            && data.range(of: Data("com.apple.developer.icloud-container-identifiers".utf8)) != nil
+    }()
+
     func call(_ method: String, _ args: [String: Any], _ reply: @escaping PluginReply) {
         // MyGo calls the plugin on the main thread.
         MainActor.assumeIsolated { dispatch(method, args, reply) }
@@ -92,8 +101,12 @@ final class DayTodaySystemPlugin: MyGoPlugin {
                 return nil
             }
         case "cloudAccount":
+            guard Self.hasCloudEntitlement else { return reply(.success("unavailable")) }
             perform(reply) { await self.cloud.account() }
         case "syncCloud":
+            guard Self.hasCloudEntitlement else {
+                return reply(.failure(PluginFailure("CloudUnavailable", "iCloud 暂时不可用。")))
+            }
             perform(reply) { try await self.cloud.sync(Self.array("records", in: args)) }
         case "supporter":
             perform(reply) { await self.supporter.status() }
