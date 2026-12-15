@@ -101,7 +101,9 @@ final class DayToDayUITests: XCTestCase {
         app.swipeUp()
         try requireVisible(app.buttons["查看截图示例"])
         app.buttons["查看截图示例"].tap()
-        try requireVisible(app.buttons["标记未完成：做完幻灯片"])
+        let completed = app.switches["标记未完成：做完幻灯片"]
+        try requireVisible(completed)
+        XCTAssertEqual(completed.value as? String, "1")
         try openSettings()
         app.swipeUp()
         try requireVisible(app.buttons["导出或删除"])
